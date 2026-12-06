@@ -142,9 +142,10 @@ function ProductHero({ products, hasAvailableProducts }: { products: Product[]; 
           <div className="relative w-[65%] h-[75%] z-10 animate-float">
             <div className="absolute inset-0 bg-gradient-to-br from-gold-accent/20 to-transparent rounded-full blur-3xl opacity-30" />
             <ProductImage
-              src={heroProduct.images[0]}
-              alt={heroProduct.name}
-               className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold ? "grayscale opacity-65" : ""}`}
+               src={heroProduct.images[0]}
+               alt={heroProduct.name}
+               loading="eager"
+                className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold ? "grayscale opacity-65" : ""}`}
              />
              {heroProduct.is_sold && <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/85 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-white">Vendido</span>}
           </div>
@@ -247,17 +248,11 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
               >
                 <div className="glass-light rounded-[20px] p-[20px] md:p-[26px] transition-all duration-500 group-hover:-translate-y-2 group-hover:shadow-[0_20px_60px_rgba(0,0,0,0.15)]">
                   <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-white/50">
-                    {displayImage ? (
-                      <ProductImage
-                        src={displayImage}
-                        alt={product.name}
-                         className={`object-cover transition-transform duration-700 group-hover:scale-110 ${product.is_sold ? "grayscale opacity-65" : ""}`}
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center text-iron-gray text-sm">
-                        Sin imagen
-                      </div>
-                    )}
+                    <ProductImage
+                      src={displayImage || null}
+                      alt={product.name}
+                       className={`object-cover transition-transform duration-700 group-hover:scale-110 ${product.is_sold ? "grayscale opacity-65" : ""}`}
+                    />
                     {product.is_sold && (
                       <span className="absolute top-4 left-4 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
                          Vendido

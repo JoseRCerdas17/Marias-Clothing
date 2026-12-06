@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Upload
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, List, Literal
 from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, nullslast, or_, text
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -128,6 +128,21 @@ def ensure_schema():
 ensure_schema()
 
 
+def validate_product_image_urls(images: List[str]) -> List[str]:
+    if len(images) > 8:
+        raise ValueError("Un producto puede tener máximo 8 imágenes")
+    for image in images:
+        if not isinstance(image, str) or not image.strip():
+            raise ValueError("Las URLs de imágenes no pueden estar vacías")
+    return images
+
+
+def is_cloudinary_url(value: str) -> bool:
+    parsed = urlparse(value)
+    hostname = parsed.hostname or ""
+    return parsed.scheme in {"http", "https"} and (hostname == "res.cloudinary.com" or hostname == "cloudinary.com" or hostname.endswith(".cloudinary.com"))
+
+
 class Category(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -175,6 +190,11 @@ class ProductAdminCreate(BaseModel):
     is_active: bool = True
     cost_price: Optional[int] = Field(default=None, ge=0)
 
+    @field_validator("images")
+    @classmethod
+    def validate_images(cls, value: List[str]) -> List[str]:
+        return validate_product_image_urls(value)
+
 
 class ProductAdminUpdate(BaseModel):
     name: Optional[str] = None
@@ -189,6 +209,11 @@ class ProductAdminUpdate(BaseModel):
     is_sold: Optional[bool] = None
     is_active: Optional[bool] = None
     cost_price: Optional[int] = Field(default=None, ge=0)
+
+    @field_validator("images")
+    @classmethod
+    def validate_images(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        return None if value is None else validate_product_image_urls(value)
 
 
 class InventoryUpdate(BaseModel):
@@ -862,10 +887,10 @@ async def admin_upload_image(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Uploaded file must be an image")
 
     contents = await file.read()
-    max_size = 8 * 1024 * 1024
+    max_size = 10 * 1024 * 1024
 
     if len(contents) > max_size:
-        raise HTTPException(status_code=400, detail="Image must be smaller than 8 MB")
+        raise HTTPException(status_code=400, detail="La imagen debe pesar menos de 10 MB")
 
     if not all(
         [
@@ -887,7 +912,10 @@ async def admin_upload_image(file: UploadFile = File(...)):
     except Exception as error:
         raise HTTPException(status_code=502, detail="Unable to upload image to Cloudinary") from error
 
-    return ImageUploadResponse(image_url=upload["secure_url"])
+    image_url = upload.get("secure_url", "")
+    if not is_cloudinary_url(image_url):
+        raise HTTPException(status_code=502, detail="Cloudinary devolvió una URL de imagen no válida")
+    return ImageUploadResponse(image_url=image_url)
 
 
 @app.post("/admin/products", response_model=AdminProduct, dependencies=[Depends(require_admin)])

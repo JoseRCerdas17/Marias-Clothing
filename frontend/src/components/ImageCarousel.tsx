@@ -27,17 +27,11 @@ export default function ImageCarousel({ images, alt, className = "", imageClassN
 
   return (
     <div className={`relative overflow-hidden ${className}`}>
-      {activeImage ? (
-        <ProductImage
-          src={activeImage}
-          alt={`${alt} - Image ${activeIndex + 1}`}
-          className={imageClassName}
-        />
-      ) : (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-iron-gray">
-          Sin imagen
-        </div>
-      )}
+      <ProductImage
+        src={activeImage || null}
+        alt={`${alt} - Imagen ${activeIndex + 1}`}
+        className={imageClassName}
+      />
 
       {children}
 

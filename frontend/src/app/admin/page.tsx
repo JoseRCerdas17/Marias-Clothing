@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import ProductImage from "@/components/ProductImage";
 import { Category, Product, UpcomingProduct } from "@/lib/api";
 import { formatAdminDate, formatPrice } from "@/lib/format";
@@ -8,6 +8,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { AdminSection } from "@/components/admin/AdminNavigation";
 import FinanceScreen from "@/components/admin/FinanceScreen";
 import InventoryScreen, { AdminProduct as InventoryProduct } from "@/components/admin/InventoryScreen";
+import ProductImagesField, { ProductImagesFieldHandle } from "@/components/admin/ProductImagesField";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -107,6 +108,9 @@ export default function AdminPage() {
   const [activeSection, setActiveSection] = useState<AdminSection>("products");
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeMessage, setWelcomeMessage] = useState(welcomeMessages[0]);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const createImagesRef = useRef<ProductImagesFieldHandle>(null);
+  const productImagesRefs = useRef<Record<number, ProductImagesFieldHandle | null>>({});
 
   const activeProducts = products.filter((product) => product.is_active).length;
   const soldProducts = products.filter((product) => product.is_sold && product.is_active).length;
@@ -159,54 +163,31 @@ export default function AdminPage() {
     return res.json();
   }
 
-  async function uploadImage(file: File) {
+  async function uploadImage(file: File, onProgress: (progress: number) => void = () => undefined) {
     const data = new FormData();
     data.append("file", file);
-
-    const res = await fetch(`${API_URL}/admin/upload-image`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: data,
+    return new Promise<{ image_url: string }>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("POST", `${API_URL}/admin/upload-image`);
+      request.setRequestHeader("Authorization", `Bearer ${token}`);
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      request.onerror = () => reject(new Error("No se pudo conectar para cargar la imagen"));
+      request.onload = () => {
+        const dataResponse = (() => { try { return JSON.parse(request.responseText); } catch { return null; } })();
+        if (request.status === 401) {
+          handleSessionInvalid();
+          reject(new Error("La sesión administrativa ya no es válida"));
+        } else if (request.status >= 200 && request.status < 300) {
+          onProgress(100);
+          resolve(dataResponse as { image_url: string });
+        } else {
+          reject(new Error(dataResponse?.detail || `No se pudo cargar la imagen (${request.status})`));
+        }
+      };
+      request.send(data);
     });
-
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => null);
-      if (res.status === 401) {
-        handleSessionInvalid();
-        throw new Error("La sesión administrativa ya no es válida");
-      }
-      if (res.status === 404) {
-        throw new Error("La carga de imágenes no está disponible. Reinicia el backend local o vuelve a desplegar Railway.");
-      }
-      throw new Error(errorData?.detail || `No se pudo cargar la imagen (${res.status})`);
-    }
-
-    return res.json() as Promise<{ image_url: string }>;
-  }
-
-  async function handleProductImageUpload(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    if (files.length === 0) return;
-
-    setUploadingImage("product");
-    setFeedback(null);
-
-    try {
-      const uploadedImages = await Promise.all(files.map(uploadImage));
-      const imageUrls = uploadedImages.map((uploaded) => uploaded.image_url);
-      setForm((currentForm) => ({
-        ...currentForm,
-        images: currentForm.images ? `${currentForm.images.trim()}\n${imageUrls.join("\n")}` : imageUrls.join("\n"),
-      }));
-      setFeedback({ type: "success", message: files.length === 1 ? "Imagen cargada y agregada al producto" : `${files.length} imágenes cargadas y agregadas al producto` });
-    } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
-    } finally {
-      setUploadingImage(null);
-    }
   }
 
   async function handleUpcomingImageUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -218,36 +199,13 @@ export default function AdminPage() {
     setFeedback(null);
 
     try {
-      const uploadedImages = await Promise.all(files.map(uploadImage));
+      const uploadedImages = await Promise.all(files.map((file) => uploadImage(file)));
       const imageUrls = uploadedImages.map((uploaded) => uploaded.image_url);
       setUpcomingForm((currentForm) => ({
         ...currentForm,
         images: currentForm.images ? `${currentForm.images.trim()}\n${imageUrls.join("\n")}` : imageUrls.join("\n"),
       }));
       setFeedback({ type: "success", message: files.length === 1 ? "Imagen cargada y agregada al próximo ingreso" : `${files.length} imágenes cargadas y agregadas al próximo ingreso` });
-    } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
-    } finally {
-      setUploadingImage(null);
-    }
-  }
-
-  async function handleExistingProductImageUpload(product: Product, event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    if (files.length === 0) return;
-
-    setUploadingImage(`product-${product.id}`);
-    setFeedback(null);
-
-    try {
-      const uploadedImages = await Promise.all(files.map(uploadImage));
-      const imageUrls = uploadedImages.map((uploaded) => uploaded.image_url);
-      await updateProduct(
-        product.id,
-        { images: [...product.images, ...imageUrls] },
-        files.length === 1 ? "Imagen agregada al producto" : `${files.length} imágenes agregadas al producto`,
-      );
     } catch (error) {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
     } finally {
@@ -264,7 +222,7 @@ export default function AdminPage() {
     setFeedback(null);
 
     try {
-      const uploadedImages = await Promise.all(files.map(uploadImage));
+      const uploadedImages = await Promise.all(files.map((file) => uploadImage(file)));
       const imageUrls = uploadedImages.map((uploaded) => uploaded.image_url);
       await adminRequest<UpcomingProduct>(`/api/upcoming-products/${product.id}`, {
         method: "PUT",
@@ -277,17 +235,6 @@ export default function AdminPage() {
     } finally {
       setUploadingImage(null);
     }
-  }
-
-  async function removeProductImage(product: Product, imageIndex: number) {
-    const confirmed = window.confirm(`Remove image ${imageIndex + 1} from "${product.name}"?`);
-    if (!confirmed) return;
-
-    await updateProduct(
-      product.id,
-      { images: product.images.filter((_, index) => index !== imageIndex) },
-      "Imagen eliminada del producto",
-    );
   }
 
   async function removeUpcomingImage(product: UpcomingProduct, imageIndex: number) {
@@ -395,6 +342,7 @@ export default function AdminPage() {
 
   async function handleAddProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingProduct) return;
     const price = Number(form.price);
     const costPrice = form.cost_price.trim() ? Number(form.cost_price) : null;
 
@@ -413,7 +361,14 @@ export default function AdminPage() {
       return;
     }
 
+    setSavingProduct(true);
     try {
+      const imagesReady = createImagesRef.current ? await createImagesRef.current.uploadPending(async (file, onProgress) => (await uploadImage(file, onProgress)).image_url) : true;
+      if (!imagesReady) {
+        setFeedback({ type: "error", message: "Corrige o reintenta las imágenes marcadas con error antes de guardar." });
+        return;
+      }
+      const imageUrls = createImagesRef.current?.getItems().map((item) => item.url) || [];
       await adminRequest<Product>("/admin/products", {
         method: "POST",
         body: JSON.stringify({
@@ -422,7 +377,7 @@ export default function AdminPage() {
           price,
           cost_price: costPrice,
           category_id: form.category_id ? Number(form.category_id) : null,
-          images: parseList(form.images),
+          images: imageUrls.length ? imageUrls : parseList(form.images),
           sizes: parseList(form.sizes),
           colors: parseList(form.colors),
           availability_note: form.availability_note.trim() || null,
@@ -437,6 +392,24 @@ export default function AdminPage() {
       await loadProducts();
     } catch (error) {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo agregar el producto" });
+    } finally {
+      setSavingProduct(false);
+    }
+  }
+
+  async function saveProductImages(product: Product) {
+    const field = productImagesRefs.current[product.id];
+    if (!field) return;
+    setUploadingImage(`product-${product.id}`);
+    try {
+      const imagesReady = await field.uploadPending(async (file, onProgress) => (await uploadImage(file, onProgress)).image_url);
+      if (!imagesReady) {
+        setFeedback({ type: "error", message: "Corrige o reintenta las imágenes marcadas con error." });
+        return;
+      }
+      await updateProduct(product.id, { images: field.getItems().map((item) => item.url) }, "Imágenes actualizadas correctamente");
+    } finally {
+      setUploadingImage(null);
     }
   }
 
@@ -699,13 +672,7 @@ export default function AdminPage() {
                 </select>
                  <input className="admin-input" value={form.availability_note} onChange={(event) => setForm({ ...form, availability_note: event.target.value })} placeholder="Nota de disponibilidad" />
                  <textarea className="admin-input min-h-[110px] md:col-span-2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Descripción" />
-                <div className="space-y-3">
-                  <textarea className="admin-input min-h-[90px] w-full" value={form.images} onChange={(event) => setForm({ ...form, images: event.target.value })} placeholder="Image URLs or /product-images/file.jpeg, one per line" />
-                  <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
-                     {uploadingImage === "product" ? "Cargando imágenes..." : "Cargar imágenes desde el teléfono o PC"}
-                    <input className="sr-only" type="file" accept="image/*" multiple onChange={handleProductImageUpload} disabled={uploadingImage !== null} />
-                  </label>
-                </div>
+                 <ProductImagesField ref={createImagesRef} />
                  <textarea className="admin-input min-h-[90px]" value={form.sizes} onChange={(event) => setForm({ ...form, sizes: event.target.value })} placeholder="Tallas, separadas por coma o línea" />
                  <textarea className="admin-input min-h-[90px]" value={form.colors} onChange={(event) => setForm({ ...form, colors: event.target.value })} placeholder="Colores, separados por coma o línea" />
 
@@ -722,8 +689,8 @@ export default function AdminPage() {
                   ))}
                 </div>
 
-                <button className="w-fit rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98] md:col-span-2">
-                   Agregar producto
+                 <button disabled={savingProduct} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-12 w-full rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 md:static md:w-fit md:shadow-none md:col-span-2">
+                    {savingProduct ? "Guardando..." : "Agregar producto"}
                 </button>
               </form>
             </section>
@@ -743,13 +710,11 @@ export default function AdminPage() {
                 {products.map((product) => (
                   <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-white/18 hover:bg-white/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_active ? "opacity-50" : ""}`}>
                     <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-white/5 md:h-[132px]">
-                      {product.images[0] ? (
-                        <ProductImage
-                          src={imageSrc(product.images[0])}
-                          alt={product.name}
-                          className="object-cover"
-                        />
-                      ) : null}
+                      <ProductImage
+                        src={imageSrc(product.images[0]) || null}
+                        alt={product.name}
+                        className="object-cover"
+                      />
                     </div>
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -760,18 +725,7 @@ export default function AdminPage() {
                       <p className="text-[14px] text-smoke">{product.category_name || "No category"} · {formatPrice(product.price)}</p>
                       <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
                       {product.availability_note && <p className="text-[13px] text-gold-accent">{product.availability_note}</p>}
-                      {product.images.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {product.images.map((image, index) => (
-                            <div key={`${image}-${index}`} className="relative h-14 w-11 overflow-hidden rounded-[8px] bg-white/5">
-                              <ProductImage src={imageSrc(image)} alt={`${product.name} image ${index + 1}`} className="object-cover" />
-                              <button type="button" className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-[14px] text-white hover:bg-red-500" onClick={() => removeProductImage(product, index)} aria-label={`Remove image ${index + 1}`}>
-                                ×
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                       <ProductImagesField ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
                     </div>
                     <div className="flex flex-col gap-2 md:min-w-[230px]">
                       <div className="flex gap-2">
@@ -789,10 +743,9 @@ export default function AdminPage() {
                       <button className="rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={() => updateProduct(product.id, { is_sold: !product.is_sold }, product.is_sold ? "Product marked available" : "Product marked sold") }>
                          {product.is_sold ? "Marcar disponible" : "Marcar vendido"}
                       </button>
-                      <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
-                         {uploadingImage === `product-${product.id}` ? "Cargando..." : "Agregar imágenes"}
-                        <input className="sr-only" type="file" accept="image/*" multiple onChange={(event) => handleExistingProductImageUpload(product, event)} disabled={uploadingImage !== null} />
-                      </label>
+                       <button type="button" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-11 rounded-full bg-white px-4 py-2 text-[13px] text-black shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent disabled:opacity-50 md:static md:shadow-none" onClick={() => void saveProductImages(product)} disabled={uploadingImage !== null}>
+                         {uploadingImage === `product-${product.id}` ? "Guardando imágenes..." : "Guardar imágenes"}
+                       </button>
                       <button className="rounded-full border border-red-400/30 px-4 py-2 text-[13px] text-red-300 transition-all duration-300 hover:border-red-300/70 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => handleDelete(product)} disabled={!product.is_active}>
                          Eliminar
                       </button>
@@ -872,13 +825,11 @@ export default function AdminPage() {
                       upcomingProducts.map((product) => (
                         <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-white/18 hover:bg-white/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_published ? "opacity-55" : ""}`}>
                           <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-white/5 md:h-[132px]">
-                            {product.images[0] ? (
-                              <ProductImage
-                                src={imageSrc(product.images[0])}
-                                alt={product.name}
-                                className="object-cover"
-                              />
-                            ) : null}
+                            <ProductImage
+                              src={imageSrc(product.images[0]) || null}
+                              alt={product.name}
+                              className="object-cover"
+                            />
                           </div>
                           <div className="space-y-2">
                             <div className="flex flex-wrap items-center gap-2">

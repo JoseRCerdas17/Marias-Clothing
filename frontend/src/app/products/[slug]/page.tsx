@@ -190,17 +190,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   className="bg-white rounded-[17.6px] p-[26px] hover:opacity-90 transition-opacity"
                 >
                   <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-ash-veil/20">
-                    {related.images[0] ? (
-                      <ProductImage
-                        src={related.images[0]}
-                        alt={related.name}
-                        className={`object-cover ${related.is_sold ? "grayscale opacity-65" : ""}`}
-                      />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center text-iron-gray text-sm">
-                          Sin imagen
-                        </div>
-                      )}
+                    <ProductImage
+                      src={related.images[0] || null}
+                      alt={related.name}
+                      className={`object-cover ${related.is_sold ? "grayscale opacity-65" : ""}`}
+                    />
                       {related.is_sold && (
                         <span className="absolute top-3 left-3 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
                           Vendido
