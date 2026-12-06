@@ -4,6 +4,10 @@ import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import ProductImage from "@/components/ProductImage";
 import { Category, Product, UpcomingProduct } from "@/lib/api";
 import { formatAdminDate, formatPrice } from "@/lib/format";
+import AdminShell from "@/components/admin/AdminShell";
+import { AdminSection } from "@/components/admin/AdminNavigation";
+import FinanceScreen from "@/components/admin/FinanceScreen";
+import InventoryScreen, { AdminProduct as InventoryProduct } from "@/components/admin/InventoryScreen";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -24,6 +28,7 @@ interface ProductFormState {
   name: string;
   description: string;
   price: string;
+  cost_price: string;
   category_id: string;
   images: string;
   sizes: string;
@@ -48,6 +53,7 @@ const emptyForm: ProductFormState = {
   name: "",
   description: "",
   price: "",
+  cost_price: "",
   category_id: "",
   images: "",
   sizes: "",
@@ -87,7 +93,7 @@ function randomWelcomeMessage() {
 export default function AdminPage() {
   const [token, setToken] = useState("");
   const [tokenInput, setTokenInput] = useState("");
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<(Product & InventoryProduct)[]>([]);
   const [upcomingProducts, setUpcomingProducts] = useState<UpcomingProduct[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<ProductFormState>(emptyForm);
@@ -96,8 +102,9 @@ export default function AdminPage() {
   const [priceDrafts, setPriceDrafts] = useState<Record<number, string>>({});
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   const [uploadingImage, setUploadingImage] = useState<"product" | "upcoming" | `product-${number}` | `upcoming-${number}` | null>(null);
-  const [activeTab, setActiveTab] = useState<"products" | "upcoming">("products");
+  const [activeSection, setActiveSection] = useState<AdminSection>("products");
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeMessage, setWelcomeMessage] = useState(welcomeMessages[0]);
 
@@ -106,31 +113,9 @@ export default function AdminPage() {
   const publishedUpcomingProducts = upcomingProducts.filter((product) => product.is_published).length;
 
   useEffect(() => {
-    const showRandomWelcome = () => {
+    const initialTimer = window.setTimeout(() => {
       setWelcomeMessage(randomWelcomeMessage());
-      setShowWelcome(true);
-    };
-
-    const scheduleWelcome = () => window.setTimeout(showRandomWelcome, 0);
-    const initialTimer = scheduleWelcome();
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        scheduleWelcome();
-      }
-    };
-
-    const handleFocus = () => {
-      scheduleWelcome();
-    };
-
-    const handlePageShow = () => {
-      scheduleWelcome();
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("focus", handleFocus);
-    window.addEventListener("pageshow", handlePageShow);
+    }, 0);
 
     fetch(`${API_URL}/categories`)
       .then((res) => res.json())
@@ -139,11 +124,17 @@ export default function AdminPage() {
 
     return () => {
       window.clearTimeout(initialTimer);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
+
+  function handleSessionInvalid() {
+    window.localStorage.removeItem("marias-admin-token");
+    setToken("");
+    setTokenInput("");
+    setActiveSection("products");
+    setAuthLoading(false);
+    setFeedback({ type: "error", message: "Tu sesión expiró o el token no es válido. Ingresa nuevamente." });
+  }
 
   async function adminRequest<T>(path: string, options: RequestInit = {}, authToken = token): Promise<T> {
     const res = await fetch(`${API_URL}${path}`, {
@@ -154,6 +145,11 @@ export default function AdminPage() {
         ...options.headers,
       },
     });
+
+    if (res.status === 401) {
+      handleSessionInvalid();
+      throw new Error("La sesión administrativa ya no es válida");
+    }
 
     if (!res.ok) {
       const data = await res.json().catch(() => null);
@@ -177,10 +173,14 @@ export default function AdminPage() {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => null);
-      if (res.status === 404) {
-        throw new Error("Image upload is unavailable. Restart the local backend or redeploy Railway.");
+      if (res.status === 401) {
+        handleSessionInvalid();
+        throw new Error("La sesión administrativa ya no es válida");
       }
-      throw new Error(errorData?.detail || `Unable to upload image (${res.status})`);
+      if (res.status === 404) {
+        throw new Error("La carga de imágenes no está disponible. Reinicia el backend local o vuelve a desplegar Railway.");
+      }
+      throw new Error(errorData?.detail || `No se pudo cargar la imagen (${res.status})`);
     }
 
     return res.json() as Promise<{ image_url: string }>;
@@ -201,9 +201,9 @@ export default function AdminPage() {
         ...currentForm,
         images: currentForm.images ? `${currentForm.images.trim()}\n${imageUrls.join("\n")}` : imageUrls.join("\n"),
       }));
-      setFeedback({ type: "success", message: files.length === 1 ? "Image uploaded and added to product" : `${files.length} images uploaded and added to product` });
+      setFeedback({ type: "success", message: files.length === 1 ? "Imagen cargada y agregada al producto" : `${files.length} imágenes cargadas y agregadas al producto` });
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to upload image" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
     } finally {
       setUploadingImage(null);
     }
@@ -224,9 +224,9 @@ export default function AdminPage() {
         ...currentForm,
         images: currentForm.images ? `${currentForm.images.trim()}\n${imageUrls.join("\n")}` : imageUrls.join("\n"),
       }));
-      setFeedback({ type: "success", message: files.length === 1 ? "Image uploaded and added to upcoming item" : `${files.length} images uploaded and added to upcoming item` });
+      setFeedback({ type: "success", message: files.length === 1 ? "Imagen cargada y agregada al próximo ingreso" : `${files.length} imágenes cargadas y agregadas al próximo ingreso` });
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to upload image" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
     } finally {
       setUploadingImage(null);
     }
@@ -246,10 +246,10 @@ export default function AdminPage() {
       await updateProduct(
         product.id,
         { images: [...product.images, ...imageUrls] },
-        files.length === 1 ? "Image added to product" : `${files.length} images added to product`,
+        files.length === 1 ? "Imagen agregada al producto" : `${files.length} imágenes agregadas al producto`,
       );
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to upload image" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
     } finally {
       setUploadingImage(null);
     }
@@ -270,10 +270,10 @@ export default function AdminPage() {
         method: "PUT",
         body: JSON.stringify({ images: [...product.images, ...imageUrls] }),
       });
-      setFeedback({ type: "success", message: files.length === 1 ? "Image added to upcoming item" : `${files.length} images added to upcoming item` });
+      setFeedback({ type: "success", message: files.length === 1 ? "Imagen agregada al próximo ingreso" : `${files.length} imágenes agregadas al próximo ingreso` });
       await loadUpcomingProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to upload image" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar la imagen" });
     } finally {
       setUploadingImage(null);
     }
@@ -286,7 +286,7 @@ export default function AdminPage() {
     await updateProduct(
       product.id,
       { images: product.images.filter((_, index) => index !== imageIndex) },
-      "Image removed from product",
+      "Imagen eliminada del producto",
     );
   }
 
@@ -300,9 +300,9 @@ export default function AdminPage() {
         body: JSON.stringify({ images: product.images.filter((_, index) => index !== imageIndex) }),
       });
       await loadUpcomingProducts();
-      setFeedback({ type: "success", message: "Image removed from upcoming item" });
+      setFeedback({ type: "success", message: "Imagen eliminada del próximo ingreso" });
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to remove image" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo eliminar la imagen" });
     }
   }
 
@@ -311,11 +311,11 @@ export default function AdminPage() {
     setFeedback(null);
 
     try {
-      const data = await adminRequest<Product[]>("/admin/products", {}, authToken);
+      const data = await adminRequest<(Product & InventoryProduct)[]>("/admin/products", {}, authToken);
       setProducts(data);
       setPriceDrafts(Object.fromEntries(data.map((product) => [product.id, String(product.price)])));
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to load products" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudieron cargar los productos" });
     } finally {
       setLoading(false);
     }
@@ -329,7 +329,7 @@ export default function AdminPage() {
       const data = await adminRequest<UpcomingProduct[]>("/admin/upcoming-products", {}, authToken);
       setUpcomingProducts(data);
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to load upcoming products" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudieron cargar los próximos ingresos" });
     } finally {
       setLoading(false);
     }
@@ -340,38 +340,53 @@ export default function AdminPage() {
     setFeedback(null);
 
     try {
-      const [productsData, upcomingData] = await Promise.all([
-        adminRequest<Product[]>("/admin/products", {}, authToken),
+        const [productsData, upcomingData] = await Promise.all([
+        adminRequest<(Product & InventoryProduct)[]>("/admin/products", {}, authToken),
         adminRequest<UpcomingProduct[]>("/admin/upcoming-products", {}, authToken),
       ]);
       setProducts(productsData);
       setPriceDrafts(Object.fromEntries(productsData.map((product) => [product.id, String(product.price)])));
       setUpcomingProducts(upcomingData);
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to load admin data" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo cargar el panel administrativo" });
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const sessionTimer = window.setTimeout(() => {
+      const storedToken = window.localStorage.getItem("marias-admin-token");
+      if (!storedToken) {
+        setAuthLoading(false);
+        return;
+      }
+      setToken(storedToken);
+      void loadAdminData(storedToken).finally(() => setAuthLoading(false));
+    }, 0);
+
+    return () => window.clearTimeout(sessionTimer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextToken = tokenInput.trim();
 
     if (!nextToken) {
-      setFeedback({ type: "error", message: "Admin token is required" });
+      setFeedback({ type: "error", message: "Se requiere el token administrativo" });
       return;
     }
 
     window.localStorage.setItem("marias-admin-token", nextToken);
     setToken(nextToken);
-    void loadAdminData(nextToken);
+    setAuthLoading(true);
+    void loadAdminData(nextToken).finally(() => setAuthLoading(false));
   }
 
   function handleLogout() {
-    window.localStorage.removeItem("marias-admin-token");
-    setToken("");
-    setTokenInput("");
+    handleSessionInvalid();
+    setFeedback(null);
     setProducts([]);
     setUpcomingProducts([]);
     setUpcomingForm(emptyUpcomingForm);
@@ -381,14 +396,20 @@ export default function AdminPage() {
   async function handleAddProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const price = Number(form.price);
+    const costPrice = form.cost_price.trim() ? Number(form.cost_price) : null;
 
     if (!form.name.trim()) {
-      setFeedback({ type: "error", message: "Product name is required" });
+      setFeedback({ type: "error", message: "El nombre del producto es obligatorio" });
       return;
     }
 
     if (!Number.isFinite(price) || price <= 0) {
-      setFeedback({ type: "error", message: "Price must be a positive number" });
+      setFeedback({ type: "error", message: "El precio debe ser un número positivo" });
+      return;
+    }
+
+    if (costPrice !== null && (!Number.isInteger(costPrice) || costPrice < 0)) {
+      setFeedback({ type: "error", message: "El costo debe ser un entero mayor o igual que 0" });
       return;
     }
 
@@ -399,6 +420,7 @@ export default function AdminPage() {
           name: form.name.trim(),
           description: form.description.trim() || null,
           price,
+          cost_price: costPrice,
           category_id: form.category_id ? Number(form.category_id) : null,
           images: parseList(form.images),
           sizes: parseList(form.sizes),
@@ -411,10 +433,10 @@ export default function AdminPage() {
       });
 
       setForm(emptyForm);
-      setFeedback({ type: "success", message: "Product added successfully" });
+      setFeedback({ type: "success", message: "Producto agregado correctamente" });
       await loadProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to add product" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo agregar el producto" });
     }
   }
 
@@ -425,9 +447,13 @@ export default function AdminPage() {
         body: JSON.stringify(payload),
       });
       await loadProducts();
-      setFeedback({ type: "success", message });
+      const product = products.find((item) => item.id === productId);
+      const availabilityNotice = product?.is_sold && payload.is_sold === false
+        ? " El ingreso de la venta anterior permanece registrado en Finanzas."
+        : "";
+      setFeedback({ type: "success", message: `${message}${availabilityNotice}` });
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to update product" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo actualizar el producto" });
     }
   }
 
@@ -435,11 +461,11 @@ export default function AdminPage() {
     const nextPrice = Number(priceDrafts[product.id]);
 
     if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
-      setFeedback({ type: "error", message: "Price must be a positive number" });
+      setFeedback({ type: "error", message: "El precio debe ser un número positivo" });
       return;
     }
 
-    await updateProduct(product.id, { price: nextPrice }, "Price updated successfully");
+    await updateProduct(product.id, { price: nextPrice }, "Precio actualizado correctamente");
   }
 
   async function handleDelete(product: Product) {
@@ -448,10 +474,10 @@ export default function AdminPage() {
 
     try {
       await adminRequest<Product>(`/admin/products/${product.id}`, { method: "DELETE" });
-      setFeedback({ type: "success", message: "Product removed from catalog" });
+      setFeedback({ type: "success", message: "Producto retirado del catálogo" });
       await loadProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to delete product" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo eliminar el producto" });
     }
   }
 
@@ -478,12 +504,12 @@ export default function AdminPage() {
     const price = upcomingForm.price.trim() ? Number(upcomingForm.price) : null;
 
     if (!upcomingForm.name.trim()) {
-      setFeedback({ type: "error", message: "Upcoming product name is required" });
+      setFeedback({ type: "error", message: "El nombre del próximo ingreso es obligatorio" });
       return;
     }
 
     if (price !== null && (!Number.isFinite(price) || price <= 0)) {
-      setFeedback({ type: "error", message: "Price must be a positive number" });
+      setFeedback({ type: "error", message: "El precio debe ser un número positivo" });
       return;
     }
 
@@ -503,19 +529,19 @@ export default function AdminPage() {
           method: "PUT",
           body: JSON.stringify(payload),
         });
-        setFeedback({ type: "success", message: "Upcoming product updated successfully" });
+        setFeedback({ type: "success", message: "Próximo ingreso actualizado correctamente" });
       } else {
         await adminRequest<UpcomingProduct>("/api/upcoming-products", {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        setFeedback({ type: "success", message: "Upcoming product added successfully" });
+        setFeedback({ type: "success", message: "Próximo ingreso agregado correctamente" });
       }
 
       cancelUpcomingEdit();
       await loadUpcomingProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to save upcoming product" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo guardar el próximo ingreso" });
     }
   }
 
@@ -525,10 +551,10 @@ export default function AdminPage() {
         method: "PUT",
         body: JSON.stringify({ is_published: !product.is_published }),
       });
-      setFeedback({ type: "success", message: product.is_published ? "Upcoming product hidden" : "Upcoming product published" });
+      setFeedback({ type: "success", message: product.is_published ? "Próximo ingreso oculto" : "Próximo ingreso publicado" });
       await loadUpcomingProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to update upcoming product" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo actualizar el próximo ingreso" });
     }
   }
 
@@ -538,20 +564,21 @@ export default function AdminPage() {
 
     try {
       await adminRequest<UpcomingProduct>(`/api/upcoming-products/${product.id}`, { method: "DELETE" });
-      setFeedback({ type: "success", message: "Upcoming product deleted" });
+      setFeedback({ type: "success", message: "Próximo ingreso eliminado" });
       if (editingUpcomingId === product.id) cancelUpcomingEdit();
       await loadUpcomingProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Unable to delete upcoming product" });
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo eliminar el próximo ingreso" });
     }
   }
 
   return (
+    <AdminShell activeSection={activeSection} onSectionChange={setActiveSection}>
     <main className="relative min-h-screen overflow-hidden bg-carbon-canvas px-5 py-8 text-bone-white md:px-8 md:py-12">
       <div className="pointer-events-none absolute inset-0 gradient-mesh opacity-80" />
       <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-gold-accent/10 blur-[140px]" />
 
-      {showWelcome && (
+      {showWelcome && !authLoading && token && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 px-5 backdrop-blur-md animate-fade-in">
           <div className="relative w-full max-w-[560px] overflow-hidden rounded-[32px] border border-white/10 bg-carbon-canvas/95 px-8 py-10 text-center shadow-[0_30px_120px_rgba(0,0,0,0.65)] animate-scale-in md:px-12 md:py-14">
             <button
@@ -596,7 +623,7 @@ export default function AdminPage() {
 
           {token && (
             <button className="rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={handleLogout}>
-              Log out
+              Cerrar sesión
             </button>
           )}
           </div>
@@ -608,35 +635,39 @@ export default function AdminPage() {
                 <p className="mt-2 text-[28px] tracking-[-0.78px] text-white">{products.length}</p>
               </div>
               <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Active</p>
+                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Activos</p>
                 <p className="mt-2 text-[28px] tracking-[-0.78px] text-white">{activeProducts}</p>
               </div>
               <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Sold</p>
+                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Vendidos</p>
                 <p className="mt-2 text-[28px] tracking-[-0.78px] text-gold-accent">{soldProducts}</p>
               </div>
               <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Upcoming</p>
+                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Próximamente</p>
                 <p className="mt-2 text-[28px] tracking-[-0.78px] text-gold-accent">{publishedUpcomingProducts}</p>
               </div>
             </div>
           )}
         </header>
 
-        {!token ? (
+        {authLoading ? (
+          <section className="glass mx-auto max-w-[540px] rounded-[28px] p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.28)] md:p-8">
+            <p className="text-[15px] text-iron-gray">Verificando tu sesión...</p>
+          </section>
+        ) : !token ? (
           <section className="glass mx-auto max-w-[540px] rounded-[28px] p-7 shadow-[0_24px_80px_rgba(0,0,0,0.28)] md:p-8">
-            <h2 className="text-[30px] tracking-[-0.78px]" style={{ fontFamily: "var(--font-cormorant)" }}>Protected Access</h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-iron-gray">Enter the admin token configured on the backend.</p>
+            <h2 className="text-[30px] tracking-[-0.78px]" style={{ fontFamily: "var(--font-cormorant)" }}>Acceso protegido</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-iron-gray">Ingresa el token administrativo configurado en el backend.</p>
             <form className="mt-6 space-y-4" onSubmit={handleLogin}>
               <input
                 className="admin-input w-full"
                 type="password"
                 value={tokenInput}
                 onChange={(event) => setTokenInput(event.target.value)}
-                placeholder="Admin token"
+                placeholder="Token administrativo"
               />
               <button className="rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98]">
-                Unlock Admin
+              Entrar al panel
               </button>
             </form>
           </section>
@@ -648,49 +679,35 @@ export default function AdminPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap gap-3">
-              <button
-                className={`rounded-full px-5 py-3 text-[13px] transition-all duration-300 ${activeTab === "products" ? "bg-white text-black" : "border border-white/15 text-smoke hover:border-gold-accent/50 hover:text-gold-accent"}`}
-                onClick={() => setActiveTab("products")}
-              >
-                Products
-              </button>
-              <button
-                className={`rounded-full px-5 py-3 text-[13px] transition-all duration-300 ${activeTab === "upcoming" ? "bg-white text-black" : "border border-white/15 text-smoke hover:border-gold-accent/50 hover:text-gold-accent"}`}
-                onClick={() => setActiveTab("upcoming")}
-              >
-                Próximos ingresos
-              </button>
-            </div>
-
-            {activeTab === "products" ? (
+             {activeSection === "products" ? (
               <>
 
             <section className="glass rounded-[30px] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-8">
               <div className="flex flex-col gap-2">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Create</p>
-                <h2 className="text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Add Product</h2>
+                 <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Crear</p>
+                 <h2 className="text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Agregar producto</h2>
               </div>
               <form className="mt-7 grid gap-4 md:grid-cols-2" onSubmit={handleAddProduct}>
-                <input className="admin-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Name *" />
-                <input className="admin-input" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Price *" type="number" min="1" step="1" />
+                 <input className="admin-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nombre *" />
+                 <input className="admin-input" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Precio *" type="number" min="1" step="1" />
+                 <input className="admin-input" value={form.cost_price ?? ""} onChange={(event) => setForm({ ...form, cost_price: event.target.value })} placeholder="Costo (opcional)" type="number" min="0" step="1" />
                 <select className="admin-input" value={form.category_id} onChange={(event) => setForm({ ...form, category_id: event.target.value })}>
-                  <option value="">No category</option>
+                   <option value="">Sin categoría</option>
                   {categories.map((category) => (
                     <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
                 </select>
-                <input className="admin-input" value={form.availability_note} onChange={(event) => setForm({ ...form, availability_note: event.target.value })} placeholder="Availability note" />
-                <textarea className="admin-input min-h-[110px] md:col-span-2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Description" />
+                 <input className="admin-input" value={form.availability_note} onChange={(event) => setForm({ ...form, availability_note: event.target.value })} placeholder="Nota de disponibilidad" />
+                 <textarea className="admin-input min-h-[110px] md:col-span-2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Descripción" />
                 <div className="space-y-3">
                   <textarea className="admin-input min-h-[90px] w-full" value={form.images} onChange={(event) => setForm({ ...form, images: event.target.value })} placeholder="Image URLs or /product-images/file.jpeg, one per line" />
                   <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
-                    {uploadingImage === "product" ? "Uploading images..." : "Upload one or more images from phone or PC"}
+                     {uploadingImage === "product" ? "Cargando imágenes..." : "Cargar imágenes desde el teléfono o PC"}
                     <input className="sr-only" type="file" accept="image/*" multiple onChange={handleProductImageUpload} disabled={uploadingImage !== null} />
                   </label>
                 </div>
-                <textarea className="admin-input min-h-[90px]" value={form.sizes} onChange={(event) => setForm({ ...form, sizes: event.target.value })} placeholder="Sizes, comma or line separated" />
-                <textarea className="admin-input min-h-[90px]" value={form.colors} onChange={(event) => setForm({ ...form, colors: event.target.value })} placeholder="Colors, comma or line separated" />
+                 <textarea className="admin-input min-h-[90px]" value={form.sizes} onChange={(event) => setForm({ ...form, sizes: event.target.value })} placeholder="Tallas, separadas por coma o línea" />
+                 <textarea className="admin-input min-h-[90px]" value={form.colors} onChange={(event) => setForm({ ...form, colors: event.target.value })} placeholder="Colores, separados por coma o línea" />
 
                 <div className="flex flex-wrap gap-4 md:col-span-2">
                   {["is_featured", "is_sold", "is_active"].map((field) => (
@@ -706,7 +723,7 @@ export default function AdminPage() {
                 </div>
 
                 <button className="w-fit rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98] md:col-span-2">
-                  Add Product
+                   Agregar producto
                 </button>
               </form>
             </section>
@@ -714,11 +731,11 @@ export default function AdminPage() {
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Inventory</p>
-                  <h2 className="mt-1 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Products</h2>
+                   <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Catálogo</p>
+                   <h2 className="mt-1 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Productos</h2>
                 </div>
                 <button className="rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent disabled:opacity-50" onClick={() => loadProducts()} disabled={loading}>
-                  {loading ? "Loading..." : "Refresh"}
+                   {loading ? "Cargando..." : "Actualizar"}
                 </button>
               </div>
 
@@ -737,8 +754,8 @@ export default function AdminPage() {
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-[20px] tracking-[-0.02em] text-white" style={{ fontFamily: "var(--font-cormorant)" }}>{product.name}</h3>
-                        {product.is_sold && <span className="rounded-full bg-gold-accent/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-gold-accent">Sold</span>}
-                        {!product.is_active && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Removed</span>}
+                       {product.is_sold && <span className="rounded-full bg-gold-accent/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-gold-accent">Vendido</span>}
+                       {!product.is_active && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Retirado</span>}
                       </div>
                       <p className="text-[14px] text-smoke">{product.category_name || "No category"} · {formatPrice(product.price)}</p>
                       <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
@@ -765,19 +782,19 @@ export default function AdminPage() {
                           type="number"
                           min="1"
                         />
-                        <button className="rounded-full bg-white px-4 py-2 text-[13px] text-black transition-all duration-300 hover:bg-gold-accent hover:text-white" onClick={() => handlePriceUpdate(product)}>
-                          Save
+                       <button className="rounded-full bg-white px-4 py-2 text-[13px] text-black transition-all duration-300 hover:bg-gold-accent hover:text-white" onClick={() => handlePriceUpdate(product)}>
+                           Guardar
                         </button>
                       </div>
                       <button className="rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={() => updateProduct(product.id, { is_sold: !product.is_sold }, product.is_sold ? "Product marked available" : "Product marked sold") }>
-                        {product.is_sold ? "Mark available" : "Mark sold"}
+                         {product.is_sold ? "Marcar disponible" : "Marcar vendido"}
                       </button>
                       <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
-                        {uploadingImage === `product-${product.id}` ? "Uploading..." : "Add images"}
+                         {uploadingImage === `product-${product.id}` ? "Cargando..." : "Agregar imágenes"}
                         <input className="sr-only" type="file" accept="image/*" multiple onChange={(event) => handleExistingProductImageUpload(product, event)} disabled={uploadingImage !== null} />
                       </label>
                       <button className="rounded-full border border-red-400/30 px-4 py-2 text-[13px] text-red-300 transition-all duration-300 hover:border-red-300/70 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => handleDelete(product)} disabled={!product.is_active}>
-                        Delete
+                         Eliminar
                       </button>
                     </div>
                   </article>
@@ -785,7 +802,7 @@ export default function AdminPage() {
               </div>
             </section>
               </>
-            ) : (
+             ) : activeSection === "upcoming" ? (
               <>
                 <section className="glass rounded-[30px] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-8">
                   <div className="flex flex-col gap-2">
@@ -887,17 +904,17 @@ export default function AdminPage() {
                           </div>
                           <div className="flex flex-col gap-2 md:min-w-[230px]">
                             <button className="rounded-full bg-white px-4 py-2 text-[13px] text-black transition-all duration-300 hover:bg-gold-accent hover:text-white" onClick={() => editUpcomingProduct(product)}>
-                              Edit
+                              Editar
                             </button>
                             <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
-                              {uploadingImage === `upcoming-${product.id}` ? "Uploading..." : "Add images"}
+                              {uploadingImage === `upcoming-${product.id}` ? "Cargando..." : "Agregar imágenes"}
                               <input className="sr-only" type="file" accept="image/*" multiple onChange={(event) => handleExistingUpcomingImageUpload(product, event)} disabled={uploadingImage !== null} />
                             </label>
                             <button className="rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={() => toggleUpcomingPublished(product)}>
-                              {product.is_published ? "Hide" : "Publish"}
+                              {product.is_published ? "Ocultar" : "Publicar"}
                             </button>
                             <button className="rounded-full border border-red-400/30 px-4 py-2 text-[13px] text-red-300 transition-all duration-300 hover:border-red-300/70 hover:text-red-200" onClick={() => deleteUpcomingProduct(product)}>
-                              Delete
+                              Eliminar
                             </button>
                           </div>
                         </article>
@@ -906,10 +923,28 @@ export default function AdminPage() {
                   </div>
                 </section>
               </>
-            )}
-          </>
-        )}
-      </div>
+             ) : activeSection === "inventory" ? (
+               <InventoryScreen products={products} apiUrl={API_URL} token={token} onReload={() => loadProducts()} onUnauthorized={handleSessionInvalid} />
+             ) : activeSection === "finance" ? (
+               <FinanceScreen apiUrl={API_URL} token={token} onUnauthorized={handleSessionInvalid} />
+             ) : (
+               <section className="glass rounded-[30px] p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-10">
+                 <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Próximamente</p>
+                 <h2 className="mt-3 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>
+                    Más opciones
+                 </h2>
+                  <p className="mx-auto mt-3 max-w-[420px] text-[15px] leading-relaxed text-iron-gray">
+                    Esta sección estará disponible en la siguiente fase del panel administrativo.
+                  </p>
+                  <button type="button" onClick={handleLogout} className="mt-6 min-h-11 rounded-full border border-white/15 px-6 py-3 text-[13px] text-smoke hover:border-gold-accent/50 hover:text-gold-accent">
+                    Cerrar sesión
+                  </button>
+               </section>
+             )}
+           </>
+         )}
+       </div>
     </main>
+    </AdminShell>
   );
 }

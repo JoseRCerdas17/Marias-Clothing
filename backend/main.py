@@ -5,11 +5,11 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Upload
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict
-from typing import Optional, List
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, nullslast, text
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Optional, List, Literal
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, nullslast, or_, text
 from sqlalchemy.orm import declarative_base, sessionmaker
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import re
@@ -60,6 +60,8 @@ class ProductDB(Base):
     is_featured = Column(Boolean, default=False)
     is_sold = Column(Boolean, default=False)
     is_active = Column(Boolean, default=True)
+    stock_quantity = Column(Integer, nullable=True, default=1)
+    cost_price = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
@@ -79,10 +81,26 @@ class UpcomingProductDB(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class TransactionDB(Base):
+    __tablename__ = "transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    type = Column(String(20), nullable=False)
+    amount = Column(Integer, nullable=False)
+    category = Column(String(100), nullable=False)
+    description = Column(String(1000), nullable=True)
+    date = Column(Date, nullable=False)
+    payment_method = Column(String(20), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 Base.metadata.create_all(bind=engine)
 
 
 def ensure_schema():
+    TransactionDB.__table__.create(bind=engine, checkfirst=True)
     with engine.begin() as connection:
         if engine.dialect.name == "sqlite":
             columns = connection.execute(text("PRAGMA table_info(products)")).fetchall()
@@ -91,6 +109,10 @@ def ensure_schema():
                 connection.execute(text("ALTER TABLE products ADD COLUMN is_sold BOOLEAN DEFAULT 0"))
             if "availability_note" not in column_names:
                 connection.execute(text("ALTER TABLE products ADD COLUMN availability_note VARCHAR(200)"))
+            if "stock_quantity" not in column_names:
+                connection.execute(text("ALTER TABLE products ADD COLUMN stock_quantity INTEGER"))
+            if "cost_price" not in column_names:
+                connection.execute(text("ALTER TABLE products ADD COLUMN cost_price INTEGER"))
             upcoming_columns = connection.execute(text("PRAGMA table_info(upcoming_products)")).fetchall()
             upcoming_column_names = {column[1] for column in upcoming_columns}
             if upcoming_columns and "images" not in upcoming_column_names:
@@ -98,6 +120,8 @@ def ensure_schema():
         else:
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS is_sold BOOLEAN DEFAULT FALSE"))
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS availability_note VARCHAR(200)"))
+            connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER"))
+            connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_price INTEGER"))
             connection.execute(text("ALTER TABLE upcoming_products ADD COLUMN IF NOT EXISTS images JSON DEFAULT '[]'"))
 
 
@@ -132,6 +156,11 @@ class Product(BaseModel):
     created_at: datetime
 
 
+class AdminProduct(Product):
+    stock_quantity: int
+    cost_price: Optional[int] = None
+
+
 class ProductAdminCreate(BaseModel):
     name: str
     description: Optional[str] = None
@@ -144,6 +173,7 @@ class ProductAdminCreate(BaseModel):
     is_featured: bool = False
     is_sold: bool = False
     is_active: bool = True
+    cost_price: Optional[int] = Field(default=None, ge=0)
 
 
 class ProductAdminUpdate(BaseModel):
@@ -158,6 +188,18 @@ class ProductAdminUpdate(BaseModel):
     is_featured: Optional[bool] = None
     is_sold: Optional[bool] = None
     is_active: Optional[bool] = None
+    cost_price: Optional[int] = Field(default=None, ge=0)
+
+
+class InventoryUpdate(BaseModel):
+    cost_price: Optional[int] = Field(default=None, ge=0)
+    is_sold: Optional[bool] = None
+
+
+class SaleCreate(BaseModel):
+    sale_price: int = Field(gt=0)
+    payment_method: Literal["efectivo", "SINPE", "otro"]
+    create_income: bool = True
 
 
 class UpcomingProductCreate(BaseModel):
@@ -198,6 +240,83 @@ class UpcomingProductResponse(BaseModel):
 
 class ImageUploadResponse(BaseModel):
     image_url: str
+
+
+TRANSACTION_TYPES = ("ingreso", "gasto")
+PAYMENT_METHODS = ("efectivo", "SINPE", "otro")
+INCOME_CATEGORIES = ("Venta", "Otro")
+EXPENSE_CATEGORIES = ("Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Otro")
+
+
+class TransactionCreate(BaseModel):
+    type: Literal["ingreso", "gasto"]
+    amount: int
+    category: str
+    description: Optional[str] = None
+    date: date
+    payment_method: Literal["efectivo", "SINPE", "otro"]
+    product_id: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_transaction(self):
+        if self.amount <= 0:
+            raise ValueError("El monto debe ser un entero mayor que 0")
+        allowed_categories = INCOME_CATEGORIES if self.type == "ingreso" else EXPENSE_CATEGORIES
+        if self.category not in allowed_categories:
+            raise ValueError("La categoría no corresponde al tipo de transacción")
+        return self
+
+
+class TransactionUpdate(BaseModel):
+    type: Optional[Literal["ingreso", "gasto"]] = None
+    amount: Optional[int] = None
+    category: Optional[str] = None
+    description: Optional[str] = None
+    date: Optional[date] = None
+    payment_method: Optional[Literal["efectivo", "SINPE", "otro"]] = None
+    product_id: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_amount(self):
+        if self.amount is not None and self.amount <= 0:
+            raise ValueError("El monto debe ser un entero mayor que 0")
+        return self
+
+
+class TransactionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    type: str
+    amount: int
+    category: str
+    description: Optional[str] = None
+    date: date
+    payment_method: str
+    product_id: Optional[int] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class CategoryBreakdown(BaseModel):
+    category: str
+    type: str
+    total: int
+
+
+class FinanceSummary(BaseModel):
+    total_income: int
+    total_expenses: int
+    balance: int
+    breakdown: List[CategoryBreakdown]
+
+
+class TransactionListResponse(BaseModel):
+    items: List[TransactionResponse]
+    total: int
+    page: int
+    page_size: int
+    pages: int
 
 
 app = FastAPI(title="Maria's Clothing API", version="1.0.0")
@@ -246,6 +365,35 @@ def require_admin(authorization: Optional[str] = Header(None)):
     expected = f"Bearer {admin_token}"
     if authorization != expected:
         raise HTTPException(status_code=401, detail="Invalid admin token")
+
+
+CR_TIMEZONE = timezone(timedelta(hours=-6))
+
+
+def costa_rica_today() -> date:
+    return datetime.now(CR_TIMEZONE).date()
+
+
+def resolve_finance_period(period: Optional[str], date_from: Optional[date], date_to: Optional[date]):
+    today = costa_rica_today()
+    if period == "hoy":
+        return today, today
+    if period == "semana":
+        return today - timedelta(days=today.weekday()), today
+    if period == "mes":
+        return today.replace(day=1), today
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status_code=400, detail="La fecha inicial no puede ser posterior a la fecha final")
+    return date_from, date_to
+
+
+def transaction_category_is_valid(transaction_type: str, category: str) -> bool:
+    allowed = INCOME_CATEGORIES if transaction_type == "ingreso" else EXPENSE_CATEGORIES
+    return category in allowed
+
+
+def serialize_transaction(transaction: TransactionDB) -> TransactionResponse:
+    return TransactionResponse.model_validate(transaction)
 
 
 def slugify(value: str) -> str:
@@ -313,6 +461,21 @@ def serialize_product(db, product: ProductDB) -> Product:
         is_sold=product.is_sold,
         is_active=product.is_active,
         created_at=product.created_at,
+    )
+
+
+def effective_stock_quantity(product: ProductDB) -> int:
+    if product.stock_quantity is not None:
+        return product.stock_quantity
+    return 0 if product.is_sold else 1
+
+
+def serialize_admin_product(db, product: ProductDB) -> AdminProduct:
+    public_product = serialize_product(db, product)
+    return AdminProduct(
+        **public_product.model_dump(),
+        stock_quantity=effective_stock_quantity(product),
+        cost_price=product.cost_price,
     )
 
 
@@ -503,7 +666,7 @@ def seed_data():
         product_data = {"availability_note": None, "is_sold": False, **product_data}
         product = db.query(ProductDB).filter(ProductDB.slug == product_data["slug"]).first()
         if product is None:
-            db.add(ProductDB(**product_data))
+            db.add(ProductDB(**product_data, stock_quantity=0 if product_data["is_sold"] else 1))
 
     db.commit()
     db.close()
@@ -512,6 +675,153 @@ def seed_data():
 @app.on_event("startup")
 def startup_event():
     seed_data()
+
+
+@app.get("/admin/transactions", response_model=TransactionListResponse, dependencies=[Depends(require_admin)])
+def admin_list_transactions(
+    date_from: Optional[date] = Query(None, alias="from"),
+    date_to: Optional[date] = Query(None, alias="to"),
+    transaction_type: Optional[Literal["ingreso", "gasto"]] = Query(None, alias="type"),
+    category: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+):
+    date_from, date_to = resolve_finance_period(None, date_from, date_to)
+    if category and category not in INCOME_CATEGORIES + EXPENSE_CATEGORIES:
+        raise HTTPException(status_code=400, detail="La categoría no es válida")
+
+    db = SessionLocal()
+    try:
+        query = db.query(TransactionDB)
+        if date_from:
+            query = query.filter(TransactionDB.date >= date_from)
+        if date_to:
+            query = query.filter(TransactionDB.date <= date_to)
+        if transaction_type:
+            query = query.filter(TransactionDB.type == transaction_type)
+        if category:
+            query = query.filter(TransactionDB.category == category)
+
+        total = query.count()
+        items = query.order_by(TransactionDB.date.desc(), TransactionDB.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+        pages = (total + page_size - 1) // page_size
+        return TransactionListResponse(
+            items=[serialize_transaction(item) for item in items],
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=pages,
+        )
+    finally:
+        db.close()
+
+
+@app.post("/admin/transactions", response_model=TransactionResponse, status_code=201, dependencies=[Depends(require_admin)])
+def admin_create_transaction(payload: TransactionCreate):
+    db = SessionLocal()
+    try:
+        transaction = TransactionDB(
+            type=payload.type,
+            amount=payload.amount,
+            category=payload.category,
+            description=payload.description.strip() if payload.description else None,
+            date=payload.date,
+            payment_method=payload.payment_method,
+            product_id=payload.product_id,
+        )
+        db.add(transaction)
+        db.commit()
+        db.refresh(transaction)
+        return serialize_transaction(transaction)
+    finally:
+        db.close()
+
+
+@app.get("/admin/transactions/{transaction_id}", response_model=TransactionResponse, dependencies=[Depends(require_admin)])
+def admin_get_transaction(transaction_id: int):
+    db = SessionLocal()
+    try:
+        transaction = db.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
+        if not transaction:
+            raise HTTPException(status_code=404, detail="Transacción no encontrada")
+        return serialize_transaction(transaction)
+    finally:
+        db.close()
+
+
+@app.patch("/admin/transactions/{transaction_id}", response_model=TransactionResponse, dependencies=[Depends(require_admin)])
+def admin_update_transaction(transaction_id: int, payload: TransactionUpdate):
+    db = SessionLocal()
+    try:
+        transaction = db.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
+        if not transaction:
+            raise HTTPException(status_code=404, detail="Transacción no encontrada")
+
+        updates = payload.model_dump(exclude_unset=True)
+        next_type = updates.get("type", transaction.type)
+        next_category = updates.get("category", transaction.category)
+        if not transaction_category_is_valid(next_type, next_category):
+            raise HTTPException(status_code=400, detail="La categoría no corresponde al tipo de transacción")
+        if "description" in updates and updates["description"]:
+            updates["description"] = updates["description"].strip()
+        for field, value in updates.items():
+            setattr(transaction, field, value)
+        transaction.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(transaction)
+        return serialize_transaction(transaction)
+    finally:
+        db.close()
+
+
+@app.delete("/admin/transactions/{transaction_id}", response_model=TransactionResponse, dependencies=[Depends(require_admin)])
+def admin_delete_transaction(transaction_id: int):
+    db = SessionLocal()
+    try:
+        transaction = db.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
+        if not transaction:
+            raise HTTPException(status_code=404, detail="Transacción no encontrada")
+        result = serialize_transaction(transaction)
+        db.delete(transaction)
+        db.commit()
+        return result
+    finally:
+        db.close()
+
+
+@app.get("/admin/finance/summary", response_model=FinanceSummary, dependencies=[Depends(require_admin)])
+def admin_finance_summary(
+    period: Optional[Literal["hoy", "semana", "mes"]] = Query(None),
+    date_from: Optional[date] = Query(None, alias="from"),
+    date_to: Optional[date] = Query(None, alias="to"),
+):
+    date_from, date_to = resolve_finance_period(period, date_from, date_to)
+    db = SessionLocal()
+    try:
+        query = db.query(TransactionDB)
+        if date_from:
+            query = query.filter(TransactionDB.date >= date_from)
+        if date_to:
+            query = query.filter(TransactionDB.date <= date_to)
+        transactions = query.all()
+        total_income = sum(item.amount for item in transactions if item.type == "ingreso")
+        total_expenses = sum(item.amount for item in transactions if item.type == "gasto")
+        grouped: dict[tuple[str, str], int] = {}
+        for item in transactions:
+            key = (item.type, item.category)
+            grouped[key] = grouped.get(key, 0) + item.amount
+        breakdown = [
+            CategoryBreakdown(category=category, type=transaction_type, total=total)
+            for (transaction_type, category), total in sorted(grouped.items())
+        ]
+        return FinanceSummary(
+            total_income=total_income,
+            total_expenses=total_expenses,
+            balance=total_income - total_expenses,
+            breakdown=breakdown,
+        )
+    finally:
+        db.close()
 
 
 @app.get("/")
@@ -528,11 +838,11 @@ def get_categories():
     return categories
 
 
-@app.get("/admin/products", response_model=List[Product], dependencies=[Depends(require_admin)])
+@app.get("/admin/products", response_model=List[AdminProduct], dependencies=[Depends(require_admin)])
 def admin_get_products():
     db = SessionLocal()
     products = db.query(ProductDB).order_by(ProductDB.created_at.desc()).all()
-    result = [serialize_product(db, product) for product in products]
+    result = [serialize_admin_product(db, product) for product in products]
     db.close()
     return result
 
@@ -580,7 +890,7 @@ async def admin_upload_image(file: UploadFile = File(...)):
     return ImageUploadResponse(image_url=upload["secure_url"])
 
 
-@app.post("/admin/products", response_model=Product, dependencies=[Depends(require_admin)])
+@app.post("/admin/products", response_model=AdminProduct, dependencies=[Depends(require_admin)])
 def admin_create_product(payload: ProductAdminCreate):
     validate_product_payload(payload)
     db = SessionLocal()
@@ -597,16 +907,18 @@ def admin_create_product(payload: ProductAdminCreate):
         is_featured=payload.is_featured,
         is_sold=payload.is_sold,
         is_active=payload.is_active,
+        stock_quantity=0 if payload.is_sold else 1,
+        cost_price=payload.cost_price,
     )
     db.add(product)
     db.commit()
     db.refresh(product)
-    result = serialize_product(db, product)
+    result = serialize_admin_product(db, product)
     db.close()
     return result
 
 
-@app.patch("/admin/products/{product_id}", response_model=Product, dependencies=[Depends(require_admin)])
+@app.patch("/admin/products/{product_id}", response_model=AdminProduct, dependencies=[Depends(require_admin)])
 def admin_update_product(product_id: int, payload: ProductAdminUpdate):
     validate_product_payload(payload)
     db = SessionLocal()
@@ -624,18 +936,20 @@ def admin_update_product(product_id: int, payload: ProductAdminUpdate):
         updates["availability_note"] = updates["availability_note"].strip()
     if "images" in updates and updates["images"] is not None:
         updates["images"] = clean_image_list(updates["images"])
+    if "is_sold" in updates:
+        updates["stock_quantity"] = 0 if updates["is_sold"] else 1
 
     for field, value in updates.items():
         setattr(product, field, value)
 
     db.commit()
     db.refresh(product)
-    result = serialize_product(db, product)
+    result = serialize_admin_product(db, product)
     db.close()
     return result
 
 
-@app.delete("/admin/products/{product_id}", response_model=Product, dependencies=[Depends(require_admin)])
+@app.delete("/admin/products/{product_id}", response_model=AdminProduct, dependencies=[Depends(require_admin)])
 def admin_delete_product(product_id: int):
     db = SessionLocal()
     product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
@@ -646,9 +960,72 @@ def admin_delete_product(product_id: int):
     product.is_active = False
     db.commit()
     db.refresh(product)
-    result = serialize_product(db, product)
+    result = serialize_admin_product(db, product)
     db.close()
     return result
+
+
+@app.patch("/admin/inventory/{product_id}", response_model=AdminProduct, dependencies=[Depends(require_admin)])
+def admin_update_inventory(product_id: int, payload: InventoryUpdate):
+    db = SessionLocal()
+    try:
+        product = db.query(ProductDB).filter(ProductDB.id == product_id, ProductDB.is_active == True).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+        updates = payload.model_dump(exclude_unset=True)
+        if "is_sold" in updates:
+            updates["stock_quantity"] = 0 if updates["is_sold"] else 1
+        for field, value in updates.items():
+            setattr(product, field, value)
+        db.commit()
+        db.refresh(product)
+        return serialize_admin_product(db, product)
+    finally:
+        db.close()
+
+
+@app.post("/admin/inventory/{product_id}/sale", response_model=AdminProduct, dependencies=[Depends(require_admin)])
+def admin_register_sale(product_id: int, payload: SaleCreate):
+    db = SessionLocal()
+    try:
+        updated = (
+            db.query(ProductDB)
+            .filter(
+                ProductDB.id == product_id,
+                ProductDB.is_active == True,
+                or_(ProductDB.is_sold == False, ProductDB.is_sold.is_(None)),
+            )
+            .update({"is_sold": True, "stock_quantity": 0}, synchronize_session=False)
+        )
+        if updated == 0:
+            product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
+            if not product:
+                raise HTTPException(status_code=404, detail="Producto no encontrado")
+            raise HTTPException(status_code=409, detail="El producto ya fue vendido")
+
+        product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
+        if payload.create_income:
+            db.add(TransactionDB(
+                type="ingreso",
+                amount=payload.sale_price,
+                category="Venta",
+                description=product.name,
+                date=costa_rica_today(),
+                payment_method=payload.payment_method,
+                product_id=product.id,
+            ))
+        db.commit()
+        db.refresh(product)
+        return serialize_admin_product(db, product)
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 @app.get("/api/upcoming-products", response_model=List[UpcomingProductResponse])
@@ -781,7 +1158,7 @@ def get_product(slug: str):
     product = db.query(ProductDB).filter(ProductDB.slug == slug, ProductDB.is_active == True).first()
     if not product:
         db.close()
-        return {"error": "Product not found"}, 404
+        raise HTTPException(status_code=404, detail="Product not found")
 
     result = serialize_product(db, product)
     db.close()

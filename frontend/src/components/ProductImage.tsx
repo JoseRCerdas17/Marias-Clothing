@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 interface ProductImageProps {
-  src: string;
+  src?: string | null;
   alt: string;
   className?: string;
 }
@@ -17,7 +17,7 @@ function cloudinaryOptimizedUrl(src: string) {
 function ImageFile({ src, alt, className }: ProductImageProps) {
   const [hasError, setHasError] = useState(false);
 
-  if (hasError) {
+  if (hasError || !src) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-white/5 px-4 text-center text-sm text-iron-gray">
         Imagen no disponible

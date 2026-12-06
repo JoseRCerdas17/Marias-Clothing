@@ -35,7 +35,7 @@ export default function ImageCarousel({ images, alt, className = "", imageClassN
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center text-sm text-iron-gray">
-          No image
+          Sin imagen
         </div>
       )}
 

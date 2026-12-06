@@ -5,6 +5,7 @@ import ImageCarousel from "@/components/ImageCarousel";
 import ProductImage from "@/components/ProductImage";
 import { getProduct, getProducts } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+import { productWhatsAppUrl, WHATSAPP_NUMBER } from "@/lib/contact";
 
 export const dynamic = "force-dynamic";
 
@@ -32,15 +33,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const filteredRelated = relatedProducts.filter((p) => p.slug !== slug).slice(0, 4);
 
   const productImageUrl = product.images[0];
-  const message = encodeURIComponent(
-    [
-      `Hola, estoy interesado/a en ${product.name} (${formatPrice(product.price)}).`,
-      productImageUrl ? `Imagen del producto: ${productImageUrl}` : null,
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  );
-  const whatsappUrl = `https://wa.me/50663385129?text=${message}`;
+  const whatsappUrl = productWhatsAppUrl(product.name, product.price, productImageUrl);
+  const similarItemsWhatsAppUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hola, quisiera consultar por prendas similares y próximos ingresos.")}`;
 
   return (
     <main className="bg-carbon-canvas min-h-screen">
@@ -52,11 +46,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <ImageCarousel
               images={product.images}
               alt={product.name}
-              className="aspect-[3/4] rounded-[17.6px] border border-white/10 bg-ash-veil/10"
+              className={`aspect-[3/4] rounded-[17.6px] border border-white/10 bg-ash-veil/10 ${product.is_sold ? "grayscale opacity-75" : ""}`}
             >
               {product.is_sold && (
                 <span className="absolute left-4 top-4 rounded-full bg-black/80 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
-                  Sold
+                  Vendido
                 </span>
               )}
               {product.availability_note && (
@@ -92,7 +86,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               {product.is_sold && (
                 <p className="inline-flex w-fit rounded-full border border-gold-accent/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-gold-accent">
-                  Sold
+                  Vendido
                 </p>
               )}
 
@@ -117,7 +111,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     className="text-[15px] tracking-[-0.30px] text-bone-white"
                     style={{ fontWeight: 450 }}
                   >
-                    Available Sizes
+                    Tallas disponibles
                   </p>
                   <div className="flex flex-wrap gap-[12px]">
                     {product.sizes.map((size) => (
@@ -139,7 +133,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     className="text-[15px] tracking-[-0.30px] text-bone-white"
                     style={{ fontWeight: 450 }}
                   >
-                    Available Colors
+                    Colores disponibles
                   </p>
                   <div className="flex flex-wrap gap-[12px]">
                     {product.colors.map((color) => (
@@ -157,15 +151,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               <div className="pt-[18px] space-y-[16px]">
                 {product.is_sold ? (
-                  <span
-                    className="inline-block cursor-not-allowed rounded-[9999px] bg-iron-gray/40 px-[32px] py-[16px] text-[15px] tracking-[-0.30px] text-white"
-                    style={{ fontWeight: 500 }}
-                  >
-                    Sold
-                  </span>
+                  <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-iron-gray/40 px-[32px] py-[16px] text-[15px] text-white">Vendido</span><ActionPill href="/products">Volver al catálogo</ActionPill><ActionPill href={similarItemsWhatsAppUrl} className="bg-gold-accent text-black hover:bg-white">Consultar prendas similares</ActionPill></div>
                 ) : (
                   <ActionPill href={whatsappUrl}>
-                    Enquire on WhatsApp
+                    Consultar por WhatsApp
                   </ActionPill>
                 )}
 
@@ -189,7 +178,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 className="text-[21px] tracking-[-0.61px] text-iron-gray"
                 style={{ fontWeight: 400, lineHeight: 1.15 }}
               >
-                You May Also Like
+                También te puede gustar
               </p>
             </div>
 
@@ -205,16 +194,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       <ProductImage
                         src={related.images[0]}
                         alt={related.name}
-                        className="object-cover"
+                        className={`object-cover ${related.is_sold ? "grayscale opacity-65" : ""}`}
                       />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center text-iron-gray text-sm">
-                          No image
+                          Sin imagen
                         </div>
                       )}
                       {related.is_sold && (
                         <span className="absolute top-3 left-3 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
-                          Sold
+                          Vendido
                         </span>
                       )}
                       {related.availability_note && (

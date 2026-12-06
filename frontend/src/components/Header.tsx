@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { WHATSAPP_NUMBER } from "@/lib/contact";
 
 const navGroups = [
   {
@@ -57,10 +58,10 @@ export default function Header() {
           <nav className="flex items-center justify-between px-4 md:px-6 max-w-[1400px] mx-auto">
             <Link
               href="/"
-              className="text-[28px] md:text-[32px] font-light tracking-[-0.02em] text-white hover:text-gold-accent transition-colors duration-300"
+               className="text-[24px] md:text-[28px] font-light tracking-[-0.02em] text-white hover:text-gold-accent transition-colors duration-300"
               style={{ fontFamily: "var(--font-cormorant)" }}
             >
-              M
+               Maria&apos;s Clothing
             </Link>
 
             <div className="hidden md:flex items-center gap-[40px]">
@@ -94,6 +95,9 @@ export default function Header() {
             </div>
 
             <div className="flex items-center gap-3">
+              <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366] text-black transition-transform hover:scale-105 md:h-11 md:w-11" aria-label="WhatsApp">
+                <span className="text-[12px] font-bold">WA</span>
+              </a>
               <a
                 href={INSTAGRAM_URL}
                 target="_blank"

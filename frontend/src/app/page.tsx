@@ -1,6 +1,7 @@
 import Header from "@/components/Header";
 import HomeClient from "./HomeClient";
 import { getProducts, getUpcomingProducts } from "@/lib/api";
+import { sortPublicProducts } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +20,10 @@ export default async function HomePage() {
 
   const products = productsResult.status === "fulfilled" ? productsResult.value : [];
   const upcomingProducts = upcomingResult.status === "fulfilled" ? upcomingResult.value.slice(0, 3) : [];
-  const availableProducts = products.filter((product) => product.is_active && !product.is_sold);
-
-  const featuredProducts = availableProducts.slice(0, 4);
-  const fallbackProducts = availableProducts.slice(0, 4);
-  const displayProducts = featuredProducts;
-  const newArrivalProducts = availableProducts
+  const publicProducts = sortPublicProducts(products);
+  const availableProducts = publicProducts.filter((product) => !product.is_sold);
+  const displayProducts = (availableProducts.length > 0 ? availableProducts : publicProducts).slice(0, 4);
+  const newArrivalProducts = publicProducts
     .filter((product) => !displayProducts.some((featured) => featured.id === product.id))
     .slice(0, 4);
 
@@ -33,8 +32,9 @@ export default async function HomePage() {
       <Header />
       <HomeClient
         products={displayProducts}
-        allProducts={newArrivalProducts.length > 0 ? newArrivalProducts : fallbackProducts}
+        allProducts={newArrivalProducts}
         upcomingProducts={upcomingProducts}
+        hasAvailableProducts={availableProducts.length > 0}
       />
     </main>
   );

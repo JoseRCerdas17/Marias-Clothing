@@ -5,6 +5,7 @@ import Link from "next/link";
 import ImageCarousel from "@/components/ImageCarousel";
 import { Product } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+import { productWhatsAppUrl } from "@/lib/contact";
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -76,7 +77,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
           >
             {product.is_sold && (
               <span className="absolute top-4 left-4 rounded-full bg-black/80 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
-                Sold
+                Vendido
               </span>
             )}
             {product.availability_note && (
@@ -112,7 +113,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
 
             {product.is_sold && (
               <p className="mb-4 inline-flex w-fit rounded-full border border-gold-accent/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-gold-accent">
-                Sold
+                Vendido
               </p>
             )}
 
@@ -137,7 +138,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
                   className="text-[12px] md:text-[13px] tracking-[0.1em] uppercase text-bone-white mb-3"
                   style={{ fontFamily: "var(--font-dm-sans)" }}
                 >
-                  Size
+                  Talla
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {product.sizes.map((size) => (
@@ -159,25 +160,28 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
                 className="w-full py-4 rounded-full bg-white text-black text-center text-[14px] md:text-[15px] tracking-[-0.30px] hover:bg-gold-accent hover:text-white transition-all duration-300 active:scale-[0.98]"
                 style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
               >
-                View Full Details
+                Ver todos los detalles
               </Link>
               {product.is_sold ? (
                 <span
                   className="flex w-full cursor-not-allowed items-center justify-center rounded-full border border-white/10 py-4 text-[14px] tracking-[-0.30px] text-iron-gray md:text-[15px]"
                   style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
                 >
-                  Sold
+                  Vendido
                 </span>
               ) : (
-                <button
+                <a
+                  href={productWhatsAppUrl(product.name, product.price, product.images[0])}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-full py-4 rounded-full border border-white/20 text-bone-white text-[14px] md:text-[15px] tracking-[-0.30px] hover:border-gold-accent hover:text-gold-accent transition-all duration-300 flex items-center justify-center gap-2 active:scale-[0.98]"
                   style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                   </svg>
-                  Add to Wishlist
-                </button>
+                  Consultar por WhatsApp
+                </a>
               )}
             </div>
           </div>
