@@ -5,7 +5,7 @@ import ImageCarousel from "@/components/ImageCarousel";
 import ProductImage from "@/components/ProductImage";
 import { getProduct, getProducts } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
-import { productWhatsAppUrl, WHATSAPP_NUMBER } from "@/lib/contact";
+import { buildWhatsAppLink } from "@/lib/contact";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { absoluteImageUrl, productMetadataDescription, siteUrl } from "@/lib/metadata";
@@ -60,12 +60,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const relatedProducts = await getProducts({ category: product.category_name?.toLowerCase().replace(" ", "-") });
   const filteredRelated = relatedProducts.filter((p) => p.slug !== slug).slice(0, 4);
 
-  const productImageUrl = product.images[0];
-  const whatsappUrl = productWhatsAppUrl(product.name, product.price, productImageUrl);
-  const similarItemsWhatsAppUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hola, quisiera consultar por prendas similares y próximos ingresos.")}`;
+  const whatsappUrl = buildWhatsAppLink(product);
 
   return (
-    <main className="bg-carbon-canvas min-h-screen">
+    <main className="bg-carbon-canvas min-h-screen pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
       <Header />
 
       <section className="pt-[120px] pb-[80px] px-6">
@@ -111,6 +109,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               >
                 {formatPrice(product.price)}
               </p>
+
+              {!product.is_sold && <p className="text-[13px] text-gold-accent">Pieza única</p>}
+              {!product.is_sold && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="hidden min-h-12 w-fit items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[14px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black md:inline-flex">Consultar por WhatsApp</a>}
 
               {product.is_sold && (
                 <p className="inline-flex w-fit rounded-full border border-gold-accent/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-gold-accent">
@@ -179,12 +180,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               <div className="pt-[18px] space-y-[16px]">
                 {product.is_sold ? (
-                  <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-iron-gray/40 px-[32px] py-[16px] text-[15px] text-white">Vendido</span><ActionPill href="/products">Volver al catálogo</ActionPill><ActionPill href={similarItemsWhatsAppUrl} className="bg-gold-accent text-black hover:bg-white">Consultar prendas similares</ActionPill></div>
-                ) : (
-                  <ActionPill href={whatsappUrl}>
-                    Consultar por WhatsApp
-                  </ActionPill>
-                )}
+                  <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-iron-gray/40 px-[32px] py-[16px] text-[15px] text-white">Vendido</span><ActionPill href="/products">Volver al catálogo</ActionPill><ActionPill href={whatsappUrl} className="bg-gold-accent text-black hover:bg-white">Preguntar por algo similar</ActionPill></div>
+                ) : null}
 
                 <p
                   className="text-center text-[15px] tracking-[-0.30px] text-iron-gray"
@@ -246,6 +243,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </section>
       )}
+      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`${product.is_sold ? "Preguntar por algo similar" : "Consultar por WhatsApp"} sobre ${product.name}`} className="fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-50 flex min-h-12 items-center justify-center rounded-full bg-gold-accent px-5 py-3 text-center text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.4)] md:hidden">{product.is_sold ? "Preguntar por algo similar" : "Consultar por WhatsApp"}</a>
     </main>
   );
 }

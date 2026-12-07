@@ -20,13 +20,17 @@ export function absoluteImageUrl(image: string | null | undefined) {
   if (!image) return defaultOgImage;
   const absolute = image.startsWith("/product-images/") ? new URL(image, API_URL).toString() : image;
   if (!isCloudinaryUploadUrl(absolute)) return absolute;
-  return absolute.replace("/image/upload/", "/image/upload/c_fill,w_1200,h_630,q_auto,f_jpg/");
+  return absolute.replace("/image/upload/", "/image/upload/c_pad,w_1200,h_630,b_auto,q_auto,f_jpg/");
 }
 
 export function productMetadataDescription(product: Product) {
-  const sizes = product.sizes.length ? `Tallas: ${product.sizes.join(", ")}.` : "Talla por consultar.";
-  const availability = product.is_sold
-    ? "Esta pieza ya fue vendida; escríbenos para consultar prendas similares."
-    : "Disponible para consulta por WhatsApp.";
-  return `${product.name}: ${formatPrice(product.price)}. ${sizes} Pieza única. ${availability}`;
+  if (product.is_sold) return "Vendido. Pregúntanos por prendas similares.";
+
+  const parts = [
+    Number.isFinite(product.price) ? `${formatPrice(product.price).replace(/\u00a0/g, " ")}.` : "",
+    product.sizes.length ? `${product.sizes.length === 1 ? "Talla" : "Tallas"} ${product.sizes.join(", ")}.` : "",
+    "Pieza única.",
+    "Disponible por WhatsApp.",
+  ].filter(Boolean);
+  return parts.join(" ");
 }

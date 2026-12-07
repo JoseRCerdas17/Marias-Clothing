@@ -5,7 +5,7 @@ import Link from "next/link";
 import ImageCarousel from "@/components/ImageCarousel";
 import { Product } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
-import { productWhatsAppUrl } from "@/lib/contact";
+import { buildWhatsAppLink } from "@/lib/contact";
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -171,7 +171,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
                 </span>
               ) : (
                 <a
-                  href={productWhatsAppUrl(product.name, product.price, product.images[0])}
+                  href={buildWhatsAppLink(product)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-4 rounded-full border border-white/20 text-bone-white text-[14px] md:text-[15px] tracking-[-0.30px] hover:border-gold-accent hover:text-gold-accent transition-all duration-300 flex items-center justify-center gap-2 active:scale-[0.98]"

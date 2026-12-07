@@ -11,7 +11,7 @@ import BackToTop from "@/components/BackToTop";
 import QuickViewModal from "@/components/QuickViewModal";
 import LazyLoad from "@/components/LazyLoad";
 import BottomNav from "@/components/BottomNav";
-import { WHATSAPP_NUMBER } from "@/lib/contact";
+import { buildWhatsAppContactLink, buildWhatsAppLink } from "@/lib/contact";
 
 function useParallax(speed: number = 0.5) {
   const ref = useRef<HTMLDivElement>(null);
@@ -207,7 +207,7 @@ function ProductHero({ products, hasAvailableProducts }: { products: Product[]; 
            Entrega gratis en el parque
          </p>
        </AnimatedSection>
-       {!hasAvailableProducts && <div className="mt-5 flex flex-wrap justify-center gap-3 text-[13px]"><Link href="/proximamente" className="rounded-full border border-gold-accent/50 px-4 py-3 text-gold-accent">Ver próximos ingresos</Link><a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Escribir por WhatsApp</a><a href="https://www.instagram.com/majoaccountt" target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Ver Instagram</a></div>}
+        {!hasAvailableProducts && <div className="mt-5 flex flex-wrap justify-center gap-3 text-[13px]"><Link href="/proximamente" className="rounded-full border border-gold-accent/50 px-4 py-3 text-gold-accent">Ver próximos ingresos</Link><a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Escribir por WhatsApp</a><a href="https://www.instagram.com/majoaccountt" target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Ver Instagram</a></div>}
 
       <div className="absolute bottom-0 left-0 right-0 h-[200px] bg-gradient-to-t from-carbon-canvas to-transparent pointer-events-none" />
     </section>
@@ -300,6 +300,11 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                     >
                       {formatPrice(product.price)}
                     </p>
+                    <div className="min-h-[42px] pt-1">
+                      {product.sizes.length > 0 && <div className="flex flex-wrap gap-1.5">{product.sizes.slice(0, 3).map((size) => <span key={size} className="rounded-full border border-black/15 px-2 py-1 text-[10px] text-iron-gray">{size}</span>)}{product.sizes.length > 3 && <span className="rounded-full border border-black/15 px-2 py-1 text-[10px] text-iron-gray">+{product.sizes.length - 3}</span>}</div>}
+                      {!product.is_sold && <p className="mt-1 text-[11px] text-gold-accent">Pieza única</p>}
+                    </div>
+                    {!product.is_sold && <a href={buildWhatsAppLink(product)} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-gold-accent/50 py-2 text-center text-[12px] text-black transition-colors hover:bg-gold-accent"><span aria-hidden="true">◌</span>Consultar por WhatsApp</a>}
                   </div>
 
                   <div className="absolute bottom-[20px] right-[20px] opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
