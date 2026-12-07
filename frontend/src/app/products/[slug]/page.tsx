@@ -6,8 +6,36 @@ import ProductImage from "@/components/ProductImage";
 import { getProduct, getProducts } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { productWhatsAppUrl, WHATSAPP_NUMBER } from "@/lib/contact";
+import type { Metadata } from "next";
+import { cache } from "react";
+import { absoluteImageUrl, productMetadataDescription, siteUrl } from "@/lib/metadata";
 
 export const dynamic = "force-dynamic";
+
+const getCachedProduct = cache(getProduct);
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getCachedProduct(slug);
+  if (!product) return {};
+
+  const title = `${product.name} | María's Clothing`;
+  const description = productMetadataDescription(product);
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: new URL(`/products/${product.slug}`, siteUrl).toString(),
+      siteName: "María's Clothing",
+      locale: "es_CR",
+      type: "website",
+      images: [{ url: absoluteImageUrl(product.images[0]), width: 1200, height: 630, alt: product.name }],
+    },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 function ActionPill({ children, href, className = "" }: { children: React.ReactNode; href: string; className?: string }) {
   return (
@@ -23,7 +51,7 @@ function ActionPill({ children, href, className = "" }: { children: React.ReactN
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const product = await getCachedProduct(slug);
 
   if (!product) {
     notFound();

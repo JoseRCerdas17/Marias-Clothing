@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import "./globals.css";
 import GlobalCursor from "@/components/GlobalCursor";
+import { defaultOgImage, siteUrl } from "@/lib/metadata";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -18,8 +19,20 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Maria's Clothing | Silk Dresses & Evening Wear",
-  description: "Luxurious silk dresses, evening sets, and accessories for the discerning woman.",
+  metadataBase: siteUrl,
+  title: "María's Clothing | Moda seleccionada",
+  description: "Descubre prendas únicas, vestidos y piezas seleccionadas de María's Clothing en Costa Rica.",
+  openGraph: {
+    title: "María's Clothing | Moda seleccionada",
+    description: "Prendas únicas y piezas seleccionadas en Costa Rica.",
+    siteName: "María's Clothing",
+    locale: "es_CR",
+    type: "website",
+    images: [{ url: defaultOgImage, width: 64, height: 64, alt: "María's Clothing" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({
@@ -28,7 +41,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${dmSans.variable}`}>
+    <html lang="es" className={`${cormorant.variable} ${dmSans.variable}`}>
       <body className="antialiased">
         <GlobalCursor />
         {children}

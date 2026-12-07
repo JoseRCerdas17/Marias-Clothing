@@ -3,8 +3,33 @@ import Header from "@/components/Header";
 import PublicProductCard from "@/components/PublicProductCard";
 import { getProducts, getCategories, Category } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
+import type { Metadata } from "next";
+import { defaultOgImage } from "@/lib/metadata";
+import { cache } from "react";
 
 export const dynamic = "force-dynamic";
+
+const getCachedCategories = cache(getCategories);
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const category = (await getCachedCategories()).find((item) => item.slug === slug);
+  if (!category) return {};
+  const title = `${category.name} | María's Clothing`;
+  const description = `Descubre prendas seleccionadas de ${category.name} en María's Clothing.`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      siteName: "María's Clothing",
+      locale: "es_CR",
+      type: "website",
+      images: [{ url: defaultOgImage, width: 64, height: 64, alt: "María's Clothing" }],
+    },
+  };
+}
 
 function SectionTitle({ label, title }: { label: string; title: string }) {
   return (
@@ -27,7 +52,7 @@ function SectionTitle({ label, title }: { label: string; title: string }) {
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const categories = await getCategories();
+  const categories = await getCachedCategories();
   const category = categories.find((c: Category) => c.slug === slug);
 
   if (!category) {

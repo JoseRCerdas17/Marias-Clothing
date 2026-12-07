@@ -2,8 +2,23 @@ import Header from "@/components/Header";
 import ProductFilters from "@/components/ProductFilters";
 import { getProducts } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
+import type { Metadata } from "next";
+import { defaultOgImage } from "@/lib/metadata";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Colección | María's Clothing",
+  description: "Explora la colección de prendas únicas de María's Clothing.",
+  openGraph: {
+    title: "Colección | María's Clothing",
+    description: "Explora la colección de prendas únicas de María's Clothing.",
+    siteName: "María's Clothing",
+    locale: "es_CR",
+    type: "website",
+    images: [{ url: defaultOgImage, width: 64, height: 64, alt: "María's Clothing" }],
+  },
+};
 
 function SectionTitle({ label, title }: { label: string; title: string }) {
   return (
