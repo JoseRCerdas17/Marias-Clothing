@@ -145,6 +145,7 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
             <div className="absolute inset-0 bg-gradient-to-br from-gold-accent/20 to-transparent rounded-full blur-3xl opacity-30" />
             <ProductImage
                src={detailImageUrl(heroProduct.images[0])}
+               fallbackSrc={heroProduct.images[0] || null}
                alt={heroProduct.name}
                loading="eager"
                 className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold ? "grayscale opacity-65" : ""}`}
@@ -169,6 +170,7 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
             >
               <ProductImage
                  src={cardImageUrl(product.images[0])}
+                 fallbackSrc={product.images[0] || null}
                 alt={product.name}
                 className="object-contain drop-shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
               />
@@ -253,6 +255,7 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                   <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-white/50">
                     <ProductImage
                       src={cardImageUrl(displayImage)}
+                      fallbackSrc={displayImage || null}
                       alt={product.name}
                        loading={index < 4 ? "eager" : "lazy"}
                        fetchPriority={index === 0 ? "high" : "auto"}

@@ -72,6 +72,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-[47px] items-start">
             <ImageCarousel
               images={product.images.map((image) => detailImageUrl(image) || image)}
+              fallbackImages={product.images}
               alt={product.name}
               loading="eager"
               fetchPriority="high"

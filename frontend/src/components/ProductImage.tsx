@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from "react";
+import { cloudinaryImageUrl } from "@/lib/metadata";
 
 interface ProductImageProps {
   src?: string | null;
@@ -9,24 +10,40 @@ interface ProductImageProps {
   loading?: "lazy" | "eager";
   decoding?: "async" | "sync" | "auto";
   fetchPriority?: "high" | "low" | "auto";
+  fallbackSrc?: string | null;
 }
 
 function cloudinaryOptimizedUrl(src: string) {
-  return src.includes("res.cloudinary.com/") && src.includes("/image/upload/")
-    ? src.replace("/image/upload/", "/image/upload/f_auto,q_auto/")
-    : src;
+  return cloudinaryImageUrl(src, "f_auto,q_auto") || src;
 }
 
-function ImageFile({ src, alt, className, loading, decoding, fetchPriority }: ProductImageProps) {
+function ImageFile({ src, alt, className, loading, decoding, fetchPriority, fallbackSrc }: ProductImageProps) {
   const imageRef = useRef<HTMLImageElement | null>(null);
+  const canRetryOriginal = Boolean(fallbackSrc && fallbackSrc !== src);
   const [status, setStatus] = useState<"loading" | "loaded" | "error">(src ? "loading" : "error");
+  const [usingOriginal, setUsingOriginal] = useState(false);
+  const activeSrc = usingOriginal && fallbackSrc ? fallbackSrc : src;
+
+  const handleFailure = () => {
+    if (!usingOriginal && canRetryOriginal) {
+      setUsingOriginal(true);
+      setStatus("loading");
+    } else {
+      setStatus("error");
+    }
+  };
 
   const setImageRef = (image: HTMLImageElement | null) => {
     imageRef.current = image;
-    if (image?.complete) setStatus(image.naturalWidth > 0 ? "loaded" : "error");
+    if (!image?.complete) return;
+    if (image.naturalWidth > 0) {
+      setStatus("loaded");
+    } else {
+      handleFailure();
+    }
   };
 
-  if (status === "error" || !src) {
+  if (status === "error" || !activeSrc) {
     return (
       <div role="img" aria-label="Imagen no disponible" className={`absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/5 px-4 text-iron-gray ${className}`}>
         <svg aria-hidden="true" viewBox="0 0 64 64" className="h-12 w-12 text-gold-accent/45" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -39,16 +56,16 @@ function ImageFile({ src, alt, className, loading, decoding, fetchPriority }: Pr
   }
 
   return (
-    <div className="absolute inset-0 bg-white/5">
+      <div className="absolute inset-0 bg-white/5">
       {status === "loading" && <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white/5 via-white/15 to-white/5 motion-safe:animate-pulse motion-reduce:animate-none" />}
       {/* Product images can be added from arbitrary admin URLs, so avoid Next/Image host allowlists here. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={setImageRef} src={cloudinaryOptimizedUrl(src)} alt={alt} className={`absolute inset-0 h-full w-full motion-safe:transition-opacity motion-reduce:transition-none duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"} ${className}`} loading={loading} decoding={decoding} fetchPriority={fetchPriority} onLoad={() => setStatus("loaded")} onError={() => setStatus("error")} />
+      <img key={activeSrc} ref={setImageRef} src={usingOriginal ? activeSrc : cloudinaryOptimizedUrl(activeSrc)} alt={alt} className={`absolute inset-0 h-full w-full motion-safe:transition-opacity motion-reduce:transition-none duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"} ${className}`} loading={loading} decoding={decoding} fetchPriority={fetchPriority} onLoad={() => setStatus("loaded")} onError={handleFailure} />
     </div>
   );
 }
 
-export default function ProductImage({ src, alt, className = "object-cover", loading = "lazy", decoding = "async", fetchPriority = "auto" }: ProductImageProps) {
+export default function ProductImage({ src, alt, className = "object-cover", loading = "lazy", decoding = "async", fetchPriority = "auto", fallbackSrc }: ProductImageProps) {
   // Remount when the carousel changes image so a prior failed image does not hide the next one.
-  return <ImageFile key={src} src={src} alt={alt} className={className} loading={loading} decoding={decoding} fetchPriority={fetchPriority} />;
+  return <ImageFile key={`${src}-${fallbackSrc || ""}`} src={src} alt={alt} className={className} loading={loading} decoding={decoding} fetchPriority={fetchPriority} fallbackSrc={fallbackSrc} />;
 }

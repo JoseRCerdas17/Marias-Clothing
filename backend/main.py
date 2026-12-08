@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import re
+import uuid
 
 load_dotenv()
 
@@ -464,8 +465,11 @@ def validate_product_payload(payload: ProductAdminCreate | ProductAdminUpdate):
         raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
 
 
-def clean_image_list(images: List[str]) -> List[str]:
-    return [normalize_image_url(image.strip()) for image in images if image.strip()]
+def clean_image_list(images: List[str], deduplicate: bool = True) -> List[str]:
+    cleaned = [normalize_image_url(image.strip()) for image in images if image.strip()]
+    if not deduplicate:
+        return cleaned
+    return list(dict.fromkeys(cleaned))
 
 
 def serialize_product(db, product: ProductDB) -> Product:
@@ -480,7 +484,9 @@ def serialize_product(db, product: ProductDB) -> Product:
         category_name=cat.name if cat else None,
         sizes=product.sizes or [],
         colors=product.colors or [],
-        images=clean_image_list(product.images or []),
+        # Preserve legacy duplicate URLs in responses so the storefront carousel
+        # can still render every saved slide. Writes use the deduplicating path.
+        images=clean_image_list(product.images or [], deduplicate=False),
         availability_note=product.availability_note,
         is_featured=product.is_featured,
         is_sold=product.is_sold,
@@ -506,9 +512,9 @@ def serialize_admin_product(db, product: ProductDB) -> AdminProduct:
 
 def serialize_upcoming_product(db, product: UpcomingProductDB) -> UpcomingProductResponse:
     cat = db.query(CategoryDB).filter(CategoryDB.id == product.category_id).first()
-    images = clean_image_list(product.images or [])
+    images = clean_image_list(product.images or [], deduplicate=False)
     if not images and product.image_url:
-        images = clean_image_list([product.image_url])
+        images = clean_image_list([product.image_url], deduplicate=False)
     return UpcomingProductResponse(
         id=product.id,
         name=product.name,
@@ -884,13 +890,13 @@ def admin_get_upcoming_products():
 @app.post("/admin/upload-image", response_model=ImageUploadResponse, dependencies=[Depends(require_admin)])
 async def admin_upload_image(file: UploadFile = File(...)):
     if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be an image")
+        raise HTTPException(status_code=400, detail="El archivo debe ser una imagen válida")
 
     contents = await file.read()
-    max_size = 10 * 1024 * 1024
+    max_size = 8 * 1024 * 1024
 
     if len(contents) > max_size:
-        raise HTTPException(status_code=400, detail="La imagen debe pesar menos de 10 MB")
+        raise HTTPException(status_code=400, detail="La imagen debe pesar menos de 8 MB")
 
     if not all(
         [
@@ -906,8 +912,8 @@ async def admin_upload_image(file: UploadFile = File(...)):
             contents,
             folder="marias-clothing",
             resource_type="image",
-            use_filename=True,
-            unique_filename=True,
+            public_id=f"producto-{uuid.uuid4().hex}",
+            overwrite=False,
         )
     except Exception as error:
         raise HTTPException(status_code=502, detail="Unable to upload image to Cloudinary") from error

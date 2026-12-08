@@ -10,7 +10,7 @@ export default function PublicProductCard({ product, showContact = true, loading
     <article className="group rounded-[17.6px] border border-white/10 bg-transparent p-[26px] transition-colors hover:border-white/30">
       <Link href={`/products/${product.slug}`} className="block">
         <div className="relative mb-[18px] aspect-[3/4] overflow-hidden rounded-[12px] bg-ash-veil/10">
-          <ProductImage src={cardImageUrl(product.images[0])} alt={product.name} loading={loading} fetchPriority={loading === "eager" ? "high" : "auto"} className={`object-cover transition-transform duration-500 group-hover:scale-105 ${product.is_sold ? "grayscale opacity-65" : ""}`} />
+          <ProductImage src={cardImageUrl(product.images[0])} fallbackSrc={product.images[0] || null} alt={product.name} loading={loading} fetchPriority={loading === "eager" ? "high" : "auto"} className={`object-cover transition-transform duration-500 group-hover:scale-105 ${product.is_sold ? "grayscale opacity-65" : ""}`} />
           {product.is_sold && <span className="absolute left-3 top-3 rounded-full bg-black/85 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white">Vendido</span>}
           {product.availability_note && <span className="absolute right-3 top-3 rounded-full bg-white/85 px-3 py-1 text-[10px] font-medium text-black">{product.availability_note}</span>}
         </div>

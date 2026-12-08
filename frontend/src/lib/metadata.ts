@@ -16,6 +16,16 @@ function isCloudinaryUploadUrl(value: string) {
   }
 }
 
+function isImageResource(value: string) {
+  try {
+    const pathname = new URL(value).pathname.toLowerCase();
+    const extension = pathname.match(/\.([a-z0-9]+)$/)?.[1];
+    return !extension || ["jpg", "jpeg", "png", "webp", "gif", "avif"].includes(extension);
+  } catch {
+    return false;
+  }
+}
+
 export function absoluteImageUrl(image: string | null | undefined) {
   if (!image) return defaultOgImage;
   const absolute = image.startsWith("/product-images/") ? new URL(image, API_URL).toString() : image;
@@ -23,7 +33,7 @@ export function absoluteImageUrl(image: string | null | undefined) {
 }
 
 export function cloudinaryImageUrl(image: string | null | undefined, transformation: string) {
-  if (!image || !isCloudinaryUploadUrl(image)) return image || null;
+  if (!image || !isCloudinaryUploadUrl(image) || !isImageResource(image)) return image || null;
   const url = new URL(image);
   const marker = "/image/upload/";
   const markerIndex = url.pathname.indexOf(marker);
@@ -31,7 +41,8 @@ export function cloudinaryImageUrl(image: string | null | undefined, transformat
   const rest = url.pathname.slice(markerIndex + marker.length).split("/");
   const firstSegment = rest[0] || "";
   const hasTransformation = firstSegment.includes(",") || /^(c|w|h|q|f|b|g|ar|dpr|e|fl)_/.test(firstSegment);
-  url.pathname = `${prefix}${transformation}/${hasTransformation ? rest.slice(1).join("/") : rest.join("/")}`;
+  if (hasTransformation) return image;
+  url.pathname = `${prefix}${transformation}/${rest.join("/")}`;
   return url.toString();
 }
 

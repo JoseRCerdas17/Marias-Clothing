@@ -42,15 +42,18 @@ export interface UpcomingProduct {
 function normalizeProduct(product: Product): Product {
   return {
     ...product,
-    images: product.images.map((image) =>
-      image.startsWith("/product-images/") ? `${API_BASE_URL}${image}` : image,
-    ),
+    images: product.images.map(normalizeImageUrl).filter((image): image is string => Boolean(image)),
   };
 }
 
 export function normalizeImageUrl(image: string | null): string | null {
   if (!image) return null;
-  return image.startsWith("/product-images/") ? `${API_BASE_URL}${image}` : image;
+  if (image.startsWith("/product-images/")) return `${API_BASE_URL}${image}`;
+  if (image.startsWith("ropa/") || image.startsWith("/ropa/")) {
+    const filename = image.replace(/^\/?ropa\//, "").split("/").map(encodeURIComponent).join("/");
+    return `${API_BASE_URL}/product-images/${filename}`;
+  }
+  return image;
 }
 
 function normalizeUpcomingProduct(product: UpcomingProduct): UpcomingProduct {
