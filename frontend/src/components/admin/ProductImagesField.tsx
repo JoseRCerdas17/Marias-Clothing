@@ -105,15 +105,22 @@ async function validateBlob(blob: Blob) {
     if (!context) throw new Error("No se pudo validar la foto");
     context.drawImage(image, 0, 0, 16, 16);
     const pixels = context.getImageData(0, 0, 16, 16).data;
-    let visible = false;
-    let nonBlack = false;
+    let minRgb = 255;
+    let maxRgb = 0;
+    let minAlpha = 255;
+    let maxAlpha = 0;
     for (let index = 0; index < pixels.length; index += 4) {
-      if (pixels[index + 3] > 0) visible = true;
-      if (pixels[index] > 2 || pixels[index + 1] > 2 || pixels[index + 2] > 2) nonBlack = true;
+      minRgb = Math.min(minRgb, pixels[index], pixels[index + 1], pixels[index + 2]);
+      maxRgb = Math.max(maxRgb, pixels[index], pixels[index + 1], pixels[index + 2]);
+      minAlpha = Math.min(minAlpha, pixels[index + 3]);
+      maxAlpha = Math.max(maxAlpha, pixels[index + 3]);
     }
     canvas.width = 0;
     canvas.height = 0;
-    if (!visible || !nonBlack) throw new Error("La foto procesada está vacía");
+    const hasNoVariance = maxRgb - minRgb === 0 && maxAlpha - minAlpha === 0;
+    const isUniformAlmostBlack = hasNoVariance && maxRgb < 3;
+    const isUniformlyTransparent = hasNoVariance && maxAlpha === 0;
+    if (isUniformAlmostBlack || isUniformlyTransparent) throw new Error("La foto procesada está vacía");
     return { width, height };
   } finally {
     releaseImage(image);
