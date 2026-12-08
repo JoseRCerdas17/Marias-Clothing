@@ -19,8 +19,28 @@ function isCloudinaryUploadUrl(value: string) {
 export function absoluteImageUrl(image: string | null | undefined) {
   if (!image) return defaultOgImage;
   const absolute = image.startsWith("/product-images/") ? new URL(image, API_URL).toString() : image;
-  if (!isCloudinaryUploadUrl(absolute)) return absolute;
-  return absolute.replace("/image/upload/", "/image/upload/c_pad,w_1200,h_630,b_auto,q_auto,f_jpg/");
+  return cloudinaryImageUrl(absolute, "c_pad,w_1200,h_630,b_auto,q_auto,f_jpg") || defaultOgImage;
+}
+
+export function cloudinaryImageUrl(image: string | null | undefined, transformation: string) {
+  if (!image || !isCloudinaryUploadUrl(image)) return image || null;
+  const url = new URL(image);
+  const marker = "/image/upload/";
+  const markerIndex = url.pathname.indexOf(marker);
+  const prefix = url.pathname.slice(0, markerIndex + marker.length);
+  const rest = url.pathname.slice(markerIndex + marker.length).split("/");
+  const firstSegment = rest[0] || "";
+  const hasTransformation = firstSegment.includes(",") || /^(c|w|h|q|f|b|g|ar|dpr|e|fl)_/.test(firstSegment);
+  url.pathname = `${prefix}${transformation}/${hasTransformation ? rest.slice(1).join("/") : rest.join("/")}`;
+  return url.toString();
+}
+
+export function cardImageUrl(image: string | null | undefined) {
+  return cloudinaryImageUrl(image, "c_fill,w_600,q_auto,f_auto");
+}
+
+export function detailImageUrl(image: string | null | undefined) {
+  return cloudinaryImageUrl(image, "w_1000,q_auto,f_auto");
 }
 
 export function productMetadataDescription(product: Product) {

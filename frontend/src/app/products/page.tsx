@@ -3,7 +3,7 @@ import ProductFilters from "@/components/ProductFilters";
 import { getProducts } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
 import type { Metadata } from "next";
-import { defaultOgImage } from "@/lib/metadata";
+import { defaultOgImage, siteUrl } from "@/lib/metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +58,7 @@ export default async function ProductsPage() {
                 No hay productos disponibles en este momento.
               </p>
             </div>
-          ) : <ProductFilters products={products} />}
+          ) : <ProductFilters products={products} siteOrigin={siteUrl.toString()} />}
         </div>
       </section>
     </main>

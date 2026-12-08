@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { buildWhatsAppContactLink } from "@/lib/contact";
+import { storeInfo } from "@/lib/storeInfo";
 
 const navGroups = [
   {
@@ -14,8 +15,6 @@ const navGroups = [
     ],
   },
 ];
-
-const INSTAGRAM_URL = "https://www.instagram.com/majoaccountt?igsh=MWp0YXJ3Mzlvbmp6bg==";
 
 export default function Header() {
   const pathname = usePathname();
@@ -99,7 +98,7 @@ export default function Header() {
                 <span className="text-[12px] font-bold">WA</span>
               </a>
               <a
-                href={INSTAGRAM_URL}
+                href={storeInfo.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full glass hover:glass-light transition-all duration-300 active:scale-95"
@@ -206,7 +205,7 @@ export default function Header() {
 
             <div className="p-6 border-t border-white/10">
               <a
-                href={INSTAGRAM_URL}
+                href={storeInfo.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-3 w-full py-4 rounded-full glass text-bone-white text-[14px] active:scale-[0.98] transition-transform"

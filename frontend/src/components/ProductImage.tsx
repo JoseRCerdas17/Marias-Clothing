@@ -7,6 +7,8 @@ interface ProductImageProps {
   alt: string;
   className?: string;
   loading?: "lazy" | "eager";
+  decoding?: "async" | "sync" | "auto";
+  fetchPriority?: "high" | "low" | "auto";
 }
 
 function cloudinaryOptimizedUrl(src: string) {
@@ -15,7 +17,7 @@ function cloudinaryOptimizedUrl(src: string) {
     : src;
 }
 
-function ImageFile({ src, alt, className, loading }: ProductImageProps) {
+function ImageFile({ src, alt, className, loading, decoding, fetchPriority }: ProductImageProps) {
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [status, setStatus] = useState<"loading" | "loaded" | "error">(src ? "loading" : "error");
 
@@ -41,12 +43,12 @@ function ImageFile({ src, alt, className, loading }: ProductImageProps) {
       {status === "loading" && <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white/5 via-white/15 to-white/5 motion-safe:animate-pulse motion-reduce:animate-none" />}
       {/* Product images can be added from arbitrary admin URLs, so avoid Next/Image host allowlists here. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={setImageRef} src={cloudinaryOptimizedUrl(src)} alt={alt} className={`absolute inset-0 h-full w-full motion-safe:transition-opacity motion-reduce:transition-none duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"} ${className}`} loading={loading} onLoad={() => setStatus("loaded")} onError={() => setStatus("error")} />
+      <img ref={setImageRef} src={cloudinaryOptimizedUrl(src)} alt={alt} className={`absolute inset-0 h-full w-full motion-safe:transition-opacity motion-reduce:transition-none duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"} ${className}`} loading={loading} decoding={decoding} fetchPriority={fetchPriority} onLoad={() => setStatus("loaded")} onError={() => setStatus("error")} />
     </div>
   );
 }
 
-export default function ProductImage({ src, alt, className = "object-cover", loading = "lazy" }: ProductImageProps) {
+export default function ProductImage({ src, alt, className = "object-cover", loading = "lazy", decoding = "async", fetchPriority = "auto" }: ProductImageProps) {
   // Remount when the carousel changes image so a prior failed image does not hide the next one.
-  return <ImageFile key={src} src={src} alt={alt} className={className} loading={loading} />;
+  return <ImageFile key={src} src={src} alt={alt} className={className} loading={loading} decoding={decoding} fetchPriority={fetchPriority} />;
 }

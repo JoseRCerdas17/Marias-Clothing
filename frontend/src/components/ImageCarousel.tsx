@@ -9,10 +9,12 @@ interface ImageCarouselProps {
   alt: string;
   className?: string;
   imageClassName?: string;
+  loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
   children?: ReactNode;
 }
 
-export default function ImageCarousel({ images, alt, className = "", imageClassName = "object-cover", children }: ImageCarouselProps) {
+export default function ImageCarousel({ images, alt, className = "", imageClassName = "object-cover", loading = "lazy", fetchPriority = "auto", children }: ImageCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const activeImage = images[activeIndex];
   const hasMultipleImages = images.length > 1;
@@ -31,6 +33,8 @@ export default function ImageCarousel({ images, alt, className = "", imageClassN
         src={activeImage || null}
         alt={`${alt} - Imagen ${activeIndex + 1}`}
         className={imageClassName}
+        loading={loading}
+        fetchPriority={fetchPriority}
       />
 
       {children}

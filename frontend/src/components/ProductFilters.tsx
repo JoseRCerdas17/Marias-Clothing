@@ -5,7 +5,7 @@ import PublicProductCard from "@/components/PublicProductCard";
 import { Product } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
 
-export default function ProductFilters({ products }: { products: Product[] }) {
+export default function ProductFilters({ products, siteOrigin }: { products: Product[]; siteOrigin: string }) {
   const [category, setCategory] = useState("all");
   const [size, setSize] = useState("all");
   const [availability, setAvailability] = useState("all");
@@ -75,7 +75,7 @@ export default function ProductFilters({ products }: { products: Product[] }) {
         <div className="py-[80px] text-center text-[15px] text-iron-gray">No hay productos con estos filtros.</div>
       ) : (
         <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-4">
-          {filteredProducts.map((product) => <PublicProductCard key={product.id} product={product} showContact />)}
+          {filteredProducts.map((product, index) => <PublicProductCard key={product.id} product={product} showContact siteOrigin={siteOrigin} loading={index < 4 ? "eager" : "lazy"} />)}
         </div>
       )}
     </>

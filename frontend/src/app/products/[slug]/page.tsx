@@ -8,7 +8,8 @@ import { formatPrice } from "@/lib/format";
 import { buildWhatsAppLink } from "@/lib/contact";
 import type { Metadata } from "next";
 import { cache } from "react";
-import { absoluteImageUrl, productMetadataDescription, siteUrl } from "@/lib/metadata";
+import { absoluteImageUrl, detailImageUrl, productMetadataDescription, siteUrl } from "@/lib/metadata";
+import { storeInfo } from "@/lib/storeInfo";
 
 export const dynamic = "force-dynamic";
 
@@ -70,8 +71,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="max-w-[1200px] mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-[47px] items-start">
             <ImageCarousel
-              images={product.images}
+              images={product.images.map((image) => detailImageUrl(image) || image)}
               alt={product.name}
+              loading="eager"
+              fetchPriority="high"
               className={`aspect-[3/4] rounded-[17.6px] border border-white/10 bg-ash-veil/10 ${product.is_sold ? "grayscale opacity-75" : ""}`}
             >
               {product.is_sold && (
@@ -112,6 +115,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               {!product.is_sold && <p className="text-[13px] text-gold-accent">Pieza única</p>}
               {!product.is_sold && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="hidden min-h-12 w-fit items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[14px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black md:inline-flex">Consultar por WhatsApp</a>}
+              <p className="text-[12px] leading-relaxed text-iron-gray">{storeInfo.freeDelivery} · Pago por {storeInfo.paymentMethods}</p>
 
               {product.is_sold && (
                 <p className="inline-flex w-fit rounded-full border border-gold-accent/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-gold-accent">

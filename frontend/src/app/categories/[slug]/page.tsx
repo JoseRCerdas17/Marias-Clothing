@@ -4,7 +4,7 @@ import PublicProductCard from "@/components/PublicProductCard";
 import { getProducts, getCategories, Category } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
 import type { Metadata } from "next";
-import { defaultOgImage } from "@/lib/metadata";
+import { defaultOgImage, siteUrl } from "@/lib/metadata";
 import { cache } from "react";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +80,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-4">
-              {products.map((product) => <PublicProductCard key={product.id} product={product} />)}
+              {products.map((product, index) => <PublicProductCard key={product.id} product={product} siteOrigin={siteUrl.toString()} loading={index < 4 ? "eager" : "lazy"} />)}
             </div>
           )}
         </div>

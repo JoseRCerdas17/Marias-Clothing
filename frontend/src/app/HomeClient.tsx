@@ -2,16 +2,18 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Product, UpcomingProduct } from "@/lib/api";
+import { Category, Product, UpcomingProduct } from "@/lib/api";
 import { formatArrivalMonth, formatPrice } from "@/lib/format";
 import ImageCarousel from "@/components/ImageCarousel";
 import ProductImage from "@/components/ProductImage";
 import ScrollProgress from "@/components/ScrollProgress";
 import BackToTop from "@/components/BackToTop";
 import QuickViewModal from "@/components/QuickViewModal";
-import LazyLoad from "@/components/LazyLoad";
 import BottomNav from "@/components/BottomNav";
 import { buildWhatsAppContactLink, buildWhatsAppLink } from "@/lib/contact";
+import { cardImageUrl, detailImageUrl } from "@/lib/metadata";
+import StoreTrust from "@/components/StoreTrust";
+import { storeInfo } from "@/lib/storeInfo";
 
 function useParallax(speed: number = 0.5) {
   const ref = useRef<HTMLDivElement>(null);
@@ -94,7 +96,7 @@ function MagneticButton({ children, href, className = "" }: { children: React.Re
   );
 }
 
-function ProductHero({ products, hasAvailableProducts }: { products: Product[]; hasAvailableProducts: boolean }) {
+function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products: Product[]; hasAvailableProducts: boolean; siteOrigin: string }) {
   const heroProduct = products[0];
   const floatingProducts = products.slice(1, 5);
   const { ref: heroRef, handleMouseMove, handleMouseLeave } = useParallax(0.03);
@@ -142,7 +144,7 @@ function ProductHero({ products, hasAvailableProducts }: { products: Product[]; 
           <div className="relative w-[65%] h-[75%] z-10 animate-float">
             <div className="absolute inset-0 bg-gradient-to-br from-gold-accent/20 to-transparent rounded-full blur-3xl opacity-30" />
             <ProductImage
-               src={heroProduct.images[0]}
+               src={detailImageUrl(heroProduct.images[0])}
                alt={heroProduct.name}
                loading="eager"
                 className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold ? "grayscale opacity-65" : ""}`}
@@ -166,7 +168,7 @@ function ProductHero({ products, hasAvailableProducts }: { products: Product[]; 
               onMouseLeave={handleFloatMouseLeave(index)}
             >
               <ProductImage
-                src={product.images[0]}
+                 src={cardImageUrl(product.images[0])}
                 alt={product.name}
                 className="object-contain drop-shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
               />
@@ -195,8 +197,9 @@ function ProductHero({ products, hasAvailableProducts }: { products: Product[]; 
         </AnimatedSection>
       </div>
 
-      <AnimatedSection delay={400} className="mt-[41px]">
-         <MagneticButton href="/products">Ver todos los productos</MagneticButton>
+       <AnimatedSection delay={400} className="mt-[41px] flex flex-wrap justify-center gap-3">
+         <MagneticButton href="/products">Ver colección</MagneticButton>
+         <a href={heroProduct ? buildWhatsAppLink(heroProduct, siteOrigin) : buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[15px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black">Consultar por WhatsApp</a>
       </AnimatedSection>
 
       <AnimatedSection delay={550}>
@@ -204,10 +207,10 @@ function ProductHero({ products, hasAvailableProducts }: { products: Product[]; 
           className="mt-[18px] text-[15px] tracking-[-0.30px] text-iron-gray"
           style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 400 }}
         >
-           Entrega gratis en el parque
+            {storeInfo.freeDelivery}
          </p>
        </AnimatedSection>
-        {!hasAvailableProducts && <div className="mt-5 flex flex-wrap justify-center gap-3 text-[13px]"><Link href="/proximamente" className="rounded-full border border-gold-accent/50 px-4 py-3 text-gold-accent">Ver próximos ingresos</Link><a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Escribir por WhatsApp</a><a href="https://www.instagram.com/majoaccountt" target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Ver Instagram</a></div>}
+        {!hasAvailableProducts && <div className="mt-5 flex flex-wrap justify-center gap-3 text-[13px]"><Link href="/proximamente" className="rounded-full border border-gold-accent/50 px-4 py-3 text-gold-accent">Ver próximos ingresos</Link><a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Escribir por WhatsApp</a><a href={storeInfo.instagramUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Ver Instagram</a></div>}
 
       <div className="absolute bottom-0 left-0 right-0 h-[200px] bg-gradient-to-t from-carbon-canvas to-transparent pointer-events-none" />
     </section>
@@ -249,8 +252,10 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                 <div className="glass-light rounded-[20px] p-[20px] md:p-[26px] transition-all duration-500 group-hover:-translate-y-2 group-hover:shadow-[0_20px_60px_rgba(0,0,0,0.15)]">
                   <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-white/50">
                     <ProductImage
-                      src={displayImage || null}
+                      src={cardImageUrl(displayImage)}
                       alt={product.name}
+                       loading={index < 4 ? "eager" : "lazy"}
+                       fetchPriority={index === 0 ? "high" : "auto"}
                        className={`object-cover transition-transform duration-700 group-hover:scale-110 ${product.is_sold ? "grayscale opacity-65" : ""}`}
                     />
                     {product.is_sold && (
@@ -409,12 +414,18 @@ function Footer() {
 
 interface HomeClientProps {
   products: Product[];
-  allProducts: Product[];
   upcomingProducts: UpcomingProduct[];
   hasAvailableProducts: boolean;
+  categories: Category[];
+  siteOrigin: string;
 }
 
-export default function HomeClient({ products, allProducts, upcomingProducts, hasAvailableProducts }: HomeClientProps) {
+function CategoryChips({ categories }: { categories: Category[] }) {
+  if (categories.length === 0) return null;
+  return <section className="bg-carbon-canvas px-6 py-8"><div className="mx-auto flex max-w-[1200px] flex-wrap justify-center gap-2"><p className="sr-only">Categorías</p>{categories.map((category) => <Link key={category.id} href={`/categories/${category.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-4 py-3 text-[12px] text-white transition-colors hover:border-gold-accent hover:text-gold-accent">{category.name}</Link>)}</div></section>;
+}
+
+export default function HomeClient({ products, upcomingProducts, hasAvailableProducts, categories, siteOrigin }: HomeClientProps) {
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
 
@@ -428,27 +439,18 @@ export default function HomeClient({ products, allProducts, upcomingProducts, ha
       <ScrollProgress />
       <BackToTop />
 
-      <ProductHero products={products} hasAvailableProducts={hasAvailableProducts} />
+      <ProductHero products={products} hasAvailableProducts={hasAvailableProducts} siteOrigin={siteOrigin} />
+      <CategoryChips categories={categories} />
 
       <ProductShowcase
         products={products}
-           title="Destacados"
-           subtitle="Selección curada"
+           title="Disponibles ahora"
+           subtitle="Pieza única"
         onQuickView={handleQuickView}
       />
 
       <UpcomingTeaser products={upcomingProducts} />
-
-      <LazyLoad>
-        <ProductShowcase
-          products={[...allProducts].reverse()}
-           title="Nuevos ingresos"
-           subtitle="Recién llegados"
-          imageIndex={1}
-          reverse
-          onQuickView={handleQuickView}
-        />
-      </LazyLoad>
+      <StoreTrust compact />
 
       <Footer />
       <BottomNav />
