@@ -1,19 +1,17 @@
-import { notFound } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import Header from "@/components/Header";
 import PublicProductCard from "@/components/PublicProductCard";
-import { getProducts, getCategories, Category } from "@/lib/api";
+import { getProducts } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
 import type { Metadata } from "next";
 import { defaultOgImage, siteUrl } from "@/lib/metadata";
-import { cache } from "react";
+import { canonicalCategory } from "@/lib/categories";
 
 export const dynamic = "force-dynamic";
 
-const getCachedCategories = cache(getCategories);
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const category = (await getCachedCategories()).find((item) => item.slug === slug);
+  const category = canonicalCategory(slug);
   if (!category) return {};
   const title = `${category.name} | María's Clothing`;
   const description = `Descubre prendas seleccionadas de ${category.name} en María's Clothing.`;
@@ -52,12 +50,8 @@ function SectionTitle({ label, title }: { label: string; title: string }) {
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const categories = await getCachedCategories();
-  const category = categories.find((c: Category) => c.slug === slug);
-
-  if (!category) {
-    notFound();
-  }
+  const category = canonicalCategory(slug);
+  if (!category) permanentRedirect(slug === "silk-dresses" ? "/categories/vestidos" : "/products");
 
   const products = sortPublicProducts(await getProducts({ category: slug }));
 

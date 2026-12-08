@@ -50,6 +50,14 @@ if (process.env.NEXT_PUBLIC_API_URL) {
 }
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      { source: "/categories/silk-dresses", destination: "/categories/vestidos", permanent: true },
+      { source: "/categories/evening-sets", destination: "/categories/conjuntos", permanent: true },
+      { source: "/categories/accessories", destination: "/products", permanent: true },
+      { source: "/categories/:slug((?!tops|pantalones|faldas|vestidos|conjuntos|trajes-de-bano)[^/]+)", destination: "/products", permanent: true },
+    ];
+  },
   images: {
     dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
     remotePatterns,

@@ -109,12 +109,17 @@ export default function AdminPage() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeMessage, setWelcomeMessage] = useState(welcomeMessages[0]);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<"all" | "uncategorized">("all");
+  const [updatingCategory, setUpdatingCategory] = useState<{ productId: number; categoryId: number } | null>(null);
   const createImagesRef = useRef<ProductImagesFieldHandle>(null);
   const productImagesRefs = useRef<Record<number, ProductImagesFieldHandle | null>>({});
 
   const activeProducts = products.filter((product) => product.is_active).length;
   const soldProducts = products.filter((product) => product.is_sold && product.is_active).length;
   const publishedUpcomingProducts = upcomingProducts.filter((product) => product.is_published).length;
+  const canonicalCategoryIds = new Set(categories.map((category) => category.id));
+  const uncategorizedProducts = products.filter((product) => !product.category_id || !canonicalCategoryIds.has(product.category_id));
+  const visibleAdminProducts = categoryFilter === "uncategorized" ? uncategorizedProducts : products;
 
   useEffect(() => {
     const initialTimer = window.setTimeout(() => {
@@ -430,6 +435,15 @@ export default function AdminPage() {
     }
   }
 
+  async function handleQuickCategory(product: Product, categoryId: number) {
+    setUpdatingCategory({ productId: product.id, categoryId });
+    try {
+      await updateProduct(product.id, { category_id: categoryId }, "Categoría actualizada correctamente");
+    } finally {
+      setUpdatingCategory(null);
+    }
+  }
+
   async function handlePriceUpdate(product: Product) {
     const nextPrice = Number(priceDrafts[product.id]);
 
@@ -664,8 +678,8 @@ export default function AdminPage() {
                  <input className="admin-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nombre *" />
                  <input className="admin-input" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Precio *" type="number" min="1" step="1" />
                  <input className="admin-input" value={form.cost_price ?? ""} onChange={(event) => setForm({ ...form, cost_price: event.target.value })} placeholder="Costo (opcional)" type="number" min="0" step="1" />
-                <select className="admin-input" value={form.category_id} onChange={(event) => setForm({ ...form, category_id: event.target.value })}>
-                   <option value="">Sin categoría</option>
+                 <select required className="admin-input" value={form.category_id} onChange={(event) => setForm({ ...form, category_id: event.target.value })}>
+                    <option value="" disabled>Selecciona una categoría</option>
                   {categories.map((category) => (
                     <option key={category.id} value={category.id}>{category.name}</option>
                   ))}
@@ -696,18 +710,26 @@ export default function AdminPage() {
             </section>
 
             <section className="space-y-4">
-              <div className="flex items-center justify-between">
+               <div className="flex items-center justify-between">
                 <div>
                    <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Catálogo</p>
                    <h2 className="mt-1 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Productos</h2>
                 </div>
                 <button className="rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent disabled:opacity-50" onClick={() => loadProducts()} disabled={loading}>
                    {loading ? "Cargando..." : "Actualizar"}
-                </button>
-              </div>
+                 </button>
+               </div>
 
-              <div className="grid gap-4">
-                {products.map((product) => (
+               <div className="flex flex-col gap-3 rounded-2xl border border-gold-accent/25 bg-gold-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+                 <p className="text-[13px] text-gold-accent">{uncategorizedProducts.length} {uncategorizedProducts.length === 1 ? "producto sin categoría" : "productos sin categoría"}</p>
+                 <div className="flex gap-2">
+                   <button type="button" className={`min-h-11 rounded-full px-4 text-[12px] ${categoryFilter === "all" ? "bg-white text-black" : "border border-white/15 text-smoke"}`} onClick={() => setCategoryFilter("all")}>Todos</button>
+                   <button type="button" className={`min-h-11 rounded-full px-4 text-[12px] ${categoryFilter === "uncategorized" ? "bg-gold-accent text-black" : "border border-white/15 text-smoke"}`} onClick={() => setCategoryFilter("uncategorized")}>Sin categoría</button>
+                 </div>
+               </div>
+
+               <div className="grid gap-4">
+                 {visibleAdminProducts.map((product) => (
                   <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-white/18 hover:bg-white/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_active ? "opacity-50" : ""}`}>
                     <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-white/5 md:h-[132px]">
                       <ProductImage
@@ -722,7 +744,15 @@ export default function AdminPage() {
                        {product.is_sold && <span className="rounded-full bg-gold-accent/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-gold-accent">Vendido</span>}
                        {!product.is_active && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Retirado</span>}
                       </div>
-                      <p className="text-[14px] text-smoke">{product.category_name || "No category"} · {formatPrice(product.price)}</p>
+                       <p className="text-[14px] text-smoke">{product.category_id && canonicalCategoryIds.has(product.category_id) ? product.category_name : "Sin categoría"} · {formatPrice(product.price)}</p>
+                       {(!product.category_id || !canonicalCategoryIds.has(product.category_id)) && <p className="text-[12px] text-amber-300">Reasigna este producto a una categoría canónica.</p>}
+                       <div className="flex flex-wrap gap-2 pt-1">
+                         {categories.map((category) => (
+                           <button key={category.id} type="button" className={`min-h-11 rounded-full border px-3 text-[11px] transition-colors disabled:opacity-50 ${product.category_id === category.id ? "border-gold-accent bg-gold-accent/15 text-gold-accent" : "border-white/15 text-smoke hover:border-gold-accent/50 hover:text-gold-accent"}`} onClick={() => void handleQuickCategory(product, category.id)} disabled={updatingCategory !== null}>
+                             {updatingCategory?.productId === product.id && updatingCategory.categoryId === category.id ? "Guardando..." : category.name}
+                           </button>
+                         ))}
+                       </div>
                       <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
                       {product.availability_note && <p className="text-[13px] text-gold-accent">{product.availability_note}</p>}
                        <ProductImagesField ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
@@ -767,8 +797,8 @@ export default function AdminPage() {
                   <form className="mt-7 grid gap-4 md:grid-cols-2" onSubmit={handleSaveUpcomingProduct}>
                     <input className="admin-input" value={upcomingForm.name} onChange={(event) => setUpcomingForm({ ...upcomingForm, name: event.target.value })} placeholder="Name *" />
                     <input className="admin-input" value={upcomingForm.price} onChange={(event) => setUpcomingForm({ ...upcomingForm, price: event.target.value })} placeholder="Price optional" type="number" min="1" step="1" />
-                    <select className="admin-input" value={upcomingForm.category_id} onChange={(event) => setUpcomingForm({ ...upcomingForm, category_id: event.target.value })}>
-                      <option value="">No category</option>
+                     <select required className="admin-input" value={upcomingForm.category_id} onChange={(event) => setUpcomingForm({ ...upcomingForm, category_id: event.target.value })}>
+                       <option value="" disabled>Selecciona una categoría</option>
                       {categories.map((category) => (
                         <option key={category.id} value={category.id}>{category.name}</option>
                       ))}

@@ -97,6 +97,17 @@ class TransactionDB(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
+CANONICAL_CATEGORIES = (
+    ("Tops", "tops"),
+    ("Pantalones", "pantalones"),
+    ("Faldas", "faldas"),
+    ("Vestidos", "vestidos"),
+    ("Conjuntos", "conjuntos"),
+    ("Trajes de baño", "trajes-de-bano"),
+)
+CANONICAL_CATEGORY_SLUGS = {slug for _, slug in CANONICAL_CATEGORIES}
+
+
 Base.metadata.create_all(bind=engine)
 
 
@@ -456,13 +467,38 @@ def validate_upcoming_payload(payload: UpcomingProductCreate | UpcomingProductUp
         raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
 
 
-def validate_product_payload(payload: ProductAdminCreate | ProductAdminUpdate):
+def validate_category_id(db, category_id: Optional[int], required: bool = True, existing_category_id: Optional[int] = None):
+    if category_id is None:
+        if not required and existing_category_id is None:
+            return
+        if required:
+            raise HTTPException(status_code=422, detail="Selecciona una categoría canónica")
+        raise HTTPException(status_code=422, detail="La categoría seleccionada ya no es válida")
+    category = db.query(CategoryDB).filter(CategoryDB.id == category_id).first()
+    if category_id == existing_category_id and category and category.slug not in CANONICAL_CATEGORY_SLUGS:
+        return
+    if not category or category.slug not in CANONICAL_CATEGORY_SLUGS:
+        raise HTTPException(status_code=422, detail="La categoría seleccionada ya no es válida")
+
+
+def validate_product_payload(payload: ProductAdminCreate | ProductAdminUpdate, db, is_create: bool = False, existing_category_id: Optional[int] = None):
     if payload.name is not None and not payload.name.strip():
         raise HTTPException(status_code=400, detail="Product name is required")
     if payload.price is not None and payload.price <= 0:
         raise HTTPException(status_code=400, detail="Price must be a positive number")
     if payload.images is not None and any(not image.strip() for image in payload.images):
         raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
+    if is_create:
+        validate_category_id(db, payload.category_id)
+    elif "category_id" in payload.model_fields_set:
+        validate_category_id(db, payload.category_id, required=False, existing_category_id=existing_category_id)
+
+
+def validate_upcoming_category(payload: UpcomingProductCreate | UpcomingProductUpdate, db, is_create: bool = False, existing_category_id: Optional[int] = None):
+    if is_create:
+        validate_category_id(db, payload.category_id)
+    elif "category_id" in payload.model_fields_set:
+        validate_category_id(db, payload.category_id, required=False, existing_category_id=existing_category_id)
 
 
 def clean_image_list(images: List[str], deduplicate: bool = True) -> List[str]:
@@ -693,6 +729,14 @@ def seed_data():
         db.add_all(categories)
         db.commit()
 
+    # Production-safe category initialization: insert missing canonical rows by
+    # slug only. Existing rows and all product assignments remain untouched.
+    existing_slugs = {slug for (slug,) in db.query(CategoryDB.slug).filter(CategoryDB.slug.in_(CANONICAL_CATEGORY_SLUGS)).all()}
+    missing_categories = [CategoryDB(name=name, slug=slug) for name, slug in CANONICAL_CATEGORIES if slug not in existing_slugs]
+    if missing_categories:
+        db.add_all(missing_categories)
+        db.commit()
+
     for product_data in CATALOG_PRODUCTS:
         product_data = {"availability_note": None, "is_sold": False, **product_data}
         product = db.query(ProductDB).filter(ProductDB.slug == product_data["slug"]).first()
@@ -864,7 +908,8 @@ def health_check():
 @app.get("/categories", response_model=List[Category])
 def get_categories():
     db = SessionLocal()
-    categories = db.query(CategoryDB).all()
+    by_slug = {category.slug: category for category in db.query(CategoryDB).filter(CategoryDB.slug.in_(CANONICAL_CATEGORY_SLUGS)).all()}
+    categories = [by_slug[slug] for _, slug in CANONICAL_CATEGORIES if slug in by_slug]
     db.close()
     return categories
 
@@ -926,8 +971,8 @@ async def admin_upload_image(file: UploadFile = File(...)):
 
 @app.post("/admin/products", response_model=AdminProduct, dependencies=[Depends(require_admin)])
 def admin_create_product(payload: ProductAdminCreate):
-    validate_product_payload(payload)
     db = SessionLocal()
+    validate_product_payload(payload, db, is_create=True)
     product = ProductDB(
         name=payload.name.strip(),
         slug=unique_slug(db, payload.name),
@@ -954,12 +999,12 @@ def admin_create_product(payload: ProductAdminCreate):
 
 @app.patch("/admin/products/{product_id}", response_model=AdminProduct, dependencies=[Depends(require_admin)])
 def admin_update_product(product_id: int, payload: ProductAdminUpdate):
-    validate_product_payload(payload)
     db = SessionLocal()
     product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
     if not product:
         db.close()
         raise HTTPException(status_code=404, detail="Product not found")
+    validate_product_payload(payload, db, existing_category_id=product.category_id)
 
     updates = payload.model_dump(exclude_unset=True)
     if "name" in updates and updates["name"] is not None:
@@ -1095,8 +1140,9 @@ def get_upcoming_product(product_id: int):
 
 @app.post("/api/upcoming-products", response_model=UpcomingProductResponse, dependencies=[Depends(require_admin)])
 def create_upcoming_product(payload: UpcomingProductCreate):
-    validate_upcoming_payload(payload)
     db = SessionLocal()
+    validate_upcoming_payload(payload)
+    validate_upcoming_category(payload, db, is_create=True)
     product = UpcomingProductDB(
         name=payload.name.strip(),
         description=payload.description.strip() if payload.description else None,
@@ -1116,12 +1162,13 @@ def create_upcoming_product(payload: UpcomingProductCreate):
 
 @app.put("/api/upcoming-products/{product_id}", response_model=UpcomingProductResponse, dependencies=[Depends(require_admin)])
 def update_upcoming_product(product_id: int, payload: UpcomingProductUpdate):
-    validate_upcoming_payload(payload)
     db = SessionLocal()
     product = db.query(UpcomingProductDB).filter(UpcomingProductDB.id == product_id).first()
     if not product:
         db.close()
         raise HTTPException(status_code=404, detail="Upcoming product not found")
+    validate_upcoming_payload(payload)
+    validate_upcoming_category(payload, db, existing_category_id=product.category_id)
 
     updates = payload.model_dump(exclude_unset=True)
     if "name" in updates and updates["name"] is not None:
@@ -1169,6 +1216,9 @@ def get_products(
     query = db.query(ProductDB).filter(ProductDB.is_active == True)
 
     if category:
+        if category not in CANONICAL_CATEGORY_SLUGS:
+            db.close()
+            return []
         query = query.join(CategoryDB, ProductDB.category_id == CategoryDB.id).filter(
             CategoryDB.slug == category
         )

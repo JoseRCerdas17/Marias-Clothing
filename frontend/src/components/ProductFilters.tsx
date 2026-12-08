@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import PublicProductCard from "@/components/PublicProductCard";
 import { Product } from "@/lib/api";
 import { sortPublicProducts } from "@/lib/catalog";
+import { CANONICAL_CATEGORIES } from "@/lib/categories";
 
 export default function ProductFilters({ products, siteOrigin }: { products: Product[]; siteOrigin: string }) {
   const [category, setCategory] = useState("all");
@@ -12,7 +13,7 @@ export default function ProductFilters({ products, siteOrigin }: { products: Pro
   const [sort, setSort] = useState("newest");
 
   const categories = useMemo(
-    () => Array.from(new Set(products.map((product) => product.category_name).filter(Boolean))).sort(), [products],
+    () => CANONICAL_CATEGORIES.filter((category) => products.some((product) => product.category_name === category.name)), [products],
   );
   const sizes = useMemo(
     () => Array.from(new Set(products.flatMap((product) => product.sizes))).sort(),
@@ -43,7 +44,7 @@ export default function ProductFilters({ products, siteOrigin }: { products: Pro
            Categoría
           <select className="admin-input text-sm normal-case tracking-normal" value={category} onChange={(event) => setCategory(event.target.value)}>
             <option value="all">Todas</option>
-            {categories.map((item) => <option key={item} value={item ?? ""}>{item}</option>)}
+             {categories.map((item) => <option key={item.slug} value={item.name}>{item.name}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-2 text-[12px] uppercase tracking-[0.12em] text-iron-gray">
