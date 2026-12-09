@@ -76,11 +76,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               alt={product.name}
               loading="eager"
               fetchPriority="high"
-              className={`aspect-[3/4] rounded-[17.6px] border border-white/10 bg-ash-veil/10 ${product.is_sold ? "grayscale opacity-75" : ""}`}
+              className={`aspect-[3/4] rounded-[17.6px] border border-white/10 bg-ash-veil/10 ${product.is_sold || product.is_reserved ? "grayscale opacity-75" : ""}`}
             >
-              {product.is_sold && (
+              {(product.is_sold || product.is_reserved) && (
                 <span className="absolute left-4 top-4 rounded-full bg-black/80 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
-                  Vendido
+                  {product.is_reserved ? "Apartado" : "Vendido"}
                 </span>
               )}
               {product.availability_note && (
@@ -114,8 +114,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {formatPrice(product.price)}
               </p>
 
-              {!product.is_sold && <p className="text-[13px] text-gold-accent">Pieza única</p>}
-              {!product.is_sold && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="hidden min-h-12 w-fit items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[14px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black md:inline-flex">Consultar por WhatsApp</a>}
+              {!product.is_sold && !product.is_reserved && <p className="text-[13px] text-gold-accent">Pieza única</p>}
+              {!product.is_sold && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="hidden min-h-12 w-fit items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[14px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black md:inline-flex">{product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>}
               <p className="text-[12px] leading-relaxed text-iron-gray">{storeInfo.freeDelivery} · Pago por {storeInfo.paymentMethods}</p>
 
               {product.is_sold && (
@@ -123,6 +123,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   Vendido
                 </p>
               )}
+              {product.is_reserved && <p className="inline-flex w-fit rounded-full border border-amber-300/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-amber-300">Apartado · No disponible por ahora</p>}
 
               {product.availability_note && (
                 <p className="inline-flex w-fit rounded-full border border-white/20 px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
@@ -186,7 +187,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <div className="pt-[18px] space-y-[16px]">
                 {product.is_sold ? (
                   <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-iron-gray/40 px-[32px] py-[16px] text-[15px] text-white">Vendido</span><ActionPill href="/products">Volver al catálogo</ActionPill><ActionPill href={whatsappUrl} className="bg-gold-accent text-black hover:bg-white">Preguntar por algo similar</ActionPill></div>
-                ) : null}
+                ) : product.is_reserved ? <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-amber-300/20 px-[32px] py-[16px] text-[15px] text-amber-200">Apartado · No disponible por ahora</span><ActionPill href="/products">Volver al catálogo</ActionPill></div> : null}
 
                 <p
                   className="text-center text-[15px] tracking-[-0.30px] text-iron-gray"
@@ -223,11 +224,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     <ProductImage
                       src={related.images[0] || null}
                       alt={related.name}
-                      className={`object-cover ${related.is_sold ? "grayscale opacity-65" : ""}`}
+                      className={`object-cover ${related.is_sold || related.is_reserved ? "grayscale opacity-65" : ""}`}
                     />
-                      {related.is_sold && (
+                      {(related.is_sold || related.is_reserved) && (
                         <span className="absolute top-3 left-3 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
-                          Vendido
+                          {related.is_reserved ? "Apartado" : "Vendido"}
                         </span>
                       )}
                       {related.availability_note && (
@@ -248,7 +249,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </section>
       )}
-      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`${product.is_sold ? "Preguntar por algo similar" : "Consultar por WhatsApp"} sobre ${product.name}`} className="fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-50 flex min-h-12 items-center justify-center rounded-full bg-gold-accent px-5 py-3 text-center text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.4)] md:hidden">{product.is_sold ? "Preguntar por algo similar" : "Consultar por WhatsApp"}</a>
+      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`${product.is_sold ? "Preguntar por algo similar" : product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"} sobre ${product.name}`} className="fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-50 flex min-h-12 items-center justify-center rounded-full bg-gold-accent px-5 py-3 text-center text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.4)] md:hidden">{product.is_sold ? "Preguntar por algo similar" : product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>
     </main>
   );
 }

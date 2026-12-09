@@ -21,6 +21,7 @@ export interface Product {
   availability_note: string | null;
   is_featured: boolean;
   is_sold: boolean;
+  is_reserved: boolean;
   is_active: boolean;
   created_at: string;
 }

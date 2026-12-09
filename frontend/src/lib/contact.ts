@@ -4,12 +4,14 @@ import type { Product } from "@/lib/api";
 export const WHATSAPP_NUMBER = "50663385129";
 
 function productDetailUrl(product: Product, origin?: string) {
-  const configuredOrigin = origin || process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== "undefined" ? window.location.origin : "");
+  const configuredOrigin = origin || process.env.NEXT_PUBLIC_SITE_URL;
   return configuredOrigin ? new URL(`/products/${product.slug}`, configuredOrigin).toString() : `/products/${product.slug}`;
 }
 
 export function buildWhatsAppLink(product: Product, origin?: string) {
-  const message = product.is_sold
+  const message = product.is_reserved
+    ? `Hola! Vi que ${product.name} está apartada. ¿Me avisas si se libera o tienes algo similar? ${productDetailUrl(product, origin)}`
+    : product.is_sold
     ? `Hola! Vi que ${product.name} ya se vendió. ¿Tienen algo similar? ${productDetailUrl(product, origin)}`
     : [
         `Hola! Me interesa esta prenda: ${product.name}.`,

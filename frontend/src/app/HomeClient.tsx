@@ -148,9 +148,9 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
                fallbackSrc={heroProduct.images[0] || null}
                alt={heroProduct.name}
                loading="eager"
-                className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold ? "grayscale opacity-65" : ""}`}
+                 className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold || heroProduct.is_reserved ? "grayscale opacity-65" : ""}`}
              />
-             {heroProduct.is_sold && <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/85 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-white">Vendido</span>}
+             {(heroProduct.is_sold || heroProduct.is_reserved) && <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/85 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-white">{heroProduct.is_reserved ? "Apartado" : "Vendido"}</span>}
           </div>
         )}
 
@@ -160,7 +160,7 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
             <div
               key={product.id}
               ref={floatRefs[index]}
-               className={`absolute w-[15%] aspect-[3/4] parallax-layer transition-transform duration-500 ease-out ${product.is_sold ? "grayscale opacity-65" : ""}`}
+                className={`absolute w-[15%] aspect-[3/4] parallax-layer transition-transform duration-500 ease-out ${product.is_sold || product.is_reserved ? "grayscale opacity-65" : ""}`}
               style={{
                 transform: `rotate(${rotations[index]}deg)`,
                 ...pos,
@@ -226,9 +226,10 @@ interface ProductShowcaseProps {
   imageIndex?: number;
   reverse?: boolean;
   onQuickView?: (product: Product) => void;
+  siteOrigin: string;
 }
 
-function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = false, onQuickView }: ProductShowcaseProps) {
+function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = false, onQuickView, siteOrigin }: ProductShowcaseProps) {
   return (
     <section className={`bg-ash-veil py-[100px] px-6 relative ${reverse ? 'diagonal-clip' : ''}`}>
       {reverse && <div className="absolute top-0 left-0 right-0 h-[100px] bg-carbon-canvas" />}
@@ -259,11 +260,11 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                       alt={product.name}
                        loading={index < 4 ? "eager" : "lazy"}
                        fetchPriority={index === 0 ? "high" : "auto"}
-                       className={`object-cover transition-transform duration-700 group-hover:scale-110 ${product.is_sold ? "grayscale opacity-65" : ""}`}
+                        className={`object-cover transition-transform duration-700 group-hover:scale-110 ${product.is_sold || product.is_reserved ? "grayscale opacity-65" : ""}`}
                     />
-                    {product.is_sold && (
+                    {(product.is_sold || product.is_reserved) && (
                       <span className="absolute top-4 left-4 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
-                         Vendido
+                          {product.is_reserved ? "Apartado" : "Vendido"}
                       </span>
                     )}
                     {product.availability_note && (
@@ -310,9 +311,9 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                     </p>
                     <div className="min-h-[42px] pt-1">
                       {product.sizes.length > 0 && <div className="flex flex-wrap gap-1.5">{product.sizes.slice(0, 3).map((size) => <span key={size} className="rounded-full border border-black/15 px-2 py-1 text-[10px] text-iron-gray">{size}</span>)}{product.sizes.length > 3 && <span className="rounded-full border border-black/15 px-2 py-1 text-[10px] text-iron-gray">+{product.sizes.length - 3}</span>}</div>}
-                      {!product.is_sold && <p className="mt-1 text-[11px] text-gold-accent">Pieza única</p>}
+                       {!product.is_sold && !product.is_reserved && <p className="mt-1 text-[11px] text-gold-accent">Pieza única</p>}
                     </div>
-                    {!product.is_sold && <a href={buildWhatsAppLink(product)} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-gold-accent/50 py-2 text-center text-[12px] text-black transition-colors hover:bg-gold-accent"><span aria-hidden="true">◌</span>Consultar por WhatsApp</a>}
+                     {(product.is_reserved || !product.is_sold) && <a href={buildWhatsAppLink(product, siteOrigin)} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-gold-accent/50 py-2 text-center text-[12px] text-black transition-colors hover:bg-gold-accent"><span aria-hidden="true">◌</span>{product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>}
                   </div>
 
                   <div className="absolute bottom-[20px] right-[20px] opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
@@ -450,6 +451,7 @@ export default function HomeClient({ products, upcomingProducts, hasAvailablePro
            title="Disponibles ahora"
            subtitle="Pieza única"
         onQuickView={handleQuickView}
+        siteOrigin={siteOrigin}
       />
 
       <UpcomingTeaser products={upcomingProducts} />

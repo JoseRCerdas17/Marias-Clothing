@@ -32,7 +32,7 @@ export default async function HomePage() {
     return category && products.some((product) => product.category_id === category.id) ? [category] : [];
   });
   const publicProducts = sortPublicProducts(products);
-  const availableProducts = publicProducts.filter((product) => !product.is_sold);
+  const availableProducts = publicProducts.filter((product) => !product.is_sold && !product.is_reserved);
   const displayProducts = (availableProducts.length > 0 ? availableProducts : publicProducts).slice(0, 4);
 
   return (

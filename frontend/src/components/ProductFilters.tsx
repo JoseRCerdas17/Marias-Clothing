@@ -24,7 +24,7 @@ export default function ProductFilters({ products, siteOrigin }: { products: Pro
     const result = sortPublicProducts(products).filter((product) => {
       const matchesCategory = category === "all" || product.category_name === category;
       const matchesSize = size === "all" || product.sizes.includes(size);
-      const matchesAvailability = availability === "all" || (availability === "available" ? !product.is_sold : product.is_sold);
+       const matchesAvailability = availability === "all" || (availability === "available" ? !product.is_sold && !product.is_reserved : availability === "reserved" ? product.is_reserved : product.is_sold);
       return matchesCategory && matchesSize && matchesAvailability;
     });
 
@@ -58,8 +58,9 @@ export default function ProductFilters({ products, siteOrigin }: { products: Pro
            Disponibilidad
           <select className="admin-input text-sm normal-case tracking-normal" value={availability} onChange={(event) => setAvailability(event.target.value)}>
             <option value="all">Todos</option>
-            <option value="available">Disponibles</option>
-            <option value="sold">Vendidos</option>
+           <option value="available">Disponibles</option>
+           <option value="reserved">Apartadas</option>
+           <option value="sold">Vendidos</option>
           </select>
         </label>
         <label className="flex flex-col gap-2 text-[12px] uppercase tracking-[0.12em] text-iron-gray">

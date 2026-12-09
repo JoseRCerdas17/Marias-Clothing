@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from typing import Optional, List, Literal
 from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, nullslast, or_, text
 from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.exc import IntegrityError
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -61,6 +62,7 @@ class ProductDB(Base):
     is_featured = Column(Boolean, default=False)
     is_sold = Column(Boolean, default=False)
     is_active = Column(Boolean, default=True)
+    is_reserved = Column(Boolean, nullable=True, default=False)
     stock_quantity = Column(Integer, nullable=True, default=1)
     cost_price = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -93,8 +95,28 @@ class TransactionDB(Base):
     date = Column(Date, nullable=False)
     payment_method = Column(String(20), nullable=False)
     product_id = Column(Integer, ForeignKey("products.id"), nullable=True, index=True)
+    reservation_id = Column(Integer, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class ReservationDB(Base):
+    __tablename__ = "reservations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False, index=True)
+    total_price = Column(Integer, nullable=False)
+    deposit_amount = Column(Integer, nullable=False)
+    customer_name = Column(String(200), nullable=True)
+    note = Column(String(1000), nullable=True)
+    hold_until = Column(Date, nullable=True)
+    status = Column(String(20), nullable=False, default="activa")
+    deposit_transaction_id = Column(Integer, nullable=True)
+    final_transaction_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+    cancelled_at = Column(DateTime, nullable=True)
 
 
 CANONICAL_CATEGORIES = (
@@ -125,6 +147,11 @@ def ensure_schema():
                 connection.execute(text("ALTER TABLE products ADD COLUMN stock_quantity INTEGER"))
             if "cost_price" not in column_names:
                 connection.execute(text("ALTER TABLE products ADD COLUMN cost_price INTEGER"))
+            if "is_reserved" not in column_names:
+                connection.execute(text("ALTER TABLE products ADD COLUMN is_reserved BOOLEAN DEFAULT 0"))
+            transaction_columns = {column[1] for column in connection.execute(text("PRAGMA table_info(transactions)")).fetchall()}
+            if "reservation_id" not in transaction_columns:
+                connection.execute(text("ALTER TABLE transactions ADD COLUMN reservation_id INTEGER"))
             upcoming_columns = connection.execute(text("PRAGMA table_info(upcoming_products)")).fetchall()
             upcoming_column_names = {column[1] for column in upcoming_columns}
             if upcoming_columns and "images" not in upcoming_column_names:
@@ -134,7 +161,12 @@ def ensure_schema():
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS availability_note VARCHAR(200)"))
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER"))
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_price INTEGER"))
+            connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS is_reserved BOOLEAN DEFAULT FALSE"))
             connection.execute(text("ALTER TABLE upcoming_products ADD COLUMN IF NOT EXISTS images JSON DEFAULT '[]'"))
+            connection.execute(text("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS reservation_id INTEGER"))
+    ReservationDB.__table__.create(bind=engine, checkfirst=True)
+    with engine.begin() as connection:
+        connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_reservation_product ON reservations (product_id) WHERE status = 'activa'"))
 
 
 ensure_schema()
@@ -180,12 +212,19 @@ class Product(BaseModel):
     is_featured: bool = False
     is_sold: bool = False
     is_active: bool = True
+    is_reserved: bool = False
     created_at: datetime
 
 
 class AdminProduct(Product):
     stock_quantity: int
     cost_price: Optional[int] = None
+    reservation_id: Optional[int] = None
+    reservation_deposit: Optional[int] = None
+    reservation_remaining: Optional[int] = None
+    reservation_customer_name: Optional[str] = None
+    reservation_note: Optional[str] = None
+    reservation_hold_until: Optional[date] = None
 
 
 class ProductAdminCreate(BaseModel):
@@ -239,6 +278,46 @@ class SaleCreate(BaseModel):
     create_income: bool = True
 
 
+class ReservationCreate(BaseModel):
+    product_id: int
+    deposit_amount: int
+    total_price: Optional[int] = None
+    payment_method: Literal["efectivo", "SINPE", "otro"]
+    customer_name: Optional[str] = None
+    note: Optional[str] = None
+    hold_until: Optional[date] = None
+    create_income: bool = True
+
+
+class ReservationComplete(BaseModel):
+    amount: Optional[int] = None
+    payment_method: Literal["efectivo", "SINPE", "otro"]
+    create_income: bool = True
+
+
+class ReservationCancel(BaseModel):
+    deposit_action: Literal["conservar", "devolver"]
+
+
+class ReservationResponse(BaseModel):
+    id: int
+    product_id: int
+    product_name: str
+    total_price: int
+    deposit_amount: int
+    remaining_amount: int
+    customer_name: Optional[str] = None
+    note: Optional[str] = None
+    hold_until: Optional[date] = None
+    status: str
+    deposit_transaction_id: Optional[int] = None
+    final_transaction_id: Optional[int] = None
+    created_at: datetime
+    updated_at: datetime
+    completed_at: Optional[datetime] = None
+    cancelled_at: Optional[datetime] = None
+
+
 class UpcomingProductCreate(BaseModel):
     name: str
     description: Optional[str] = None
@@ -281,8 +360,8 @@ class ImageUploadResponse(BaseModel):
 
 TRANSACTION_TYPES = ("ingreso", "gasto")
 PAYMENT_METHODS = ("efectivo", "SINPE", "otro")
-INCOME_CATEGORIES = ("Venta", "Otro")
-EXPENSE_CATEGORIES = ("Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Otro")
+INCOME_CATEGORIES = ("Venta", "Abono de apartado", "Saldo de apartado", "Otro")
+EXPENSE_CATEGORIES = ("Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Devolución de abono", "Otro")
 
 
 class TransactionCreate(BaseModel):
@@ -331,6 +410,7 @@ class TransactionResponse(BaseModel):
     date: date
     payment_method: str
     product_id: Optional[int] = None
+    reservation_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 
@@ -527,6 +607,7 @@ def serialize_product(db, product: ProductDB) -> Product:
         is_featured=product.is_featured,
         is_sold=product.is_sold,
         is_active=product.is_active,
+        is_reserved=bool(product.is_reserved),
         created_at=product.created_at,
     )
 
@@ -539,11 +620,45 @@ def effective_stock_quantity(product: ProductDB) -> int:
 
 def serialize_admin_product(db, product: ProductDB) -> AdminProduct:
     public_product = serialize_product(db, product)
+    reservation = db.query(ReservationDB).filter(ReservationDB.product_id == product.id, ReservationDB.status == "activa").first()
     return AdminProduct(
         **public_product.model_dump(),
         stock_quantity=effective_stock_quantity(product),
         cost_price=product.cost_price,
+        reservation_id=reservation.id if reservation else None,
+        reservation_deposit=reservation.deposit_amount if reservation else None,
+        reservation_remaining=(reservation.total_price - reservation.deposit_amount) if reservation else None,
+        reservation_customer_name=reservation.customer_name if reservation else None,
+        reservation_note=reservation.note if reservation else None,
+        reservation_hold_until=reservation.hold_until if reservation else None,
     )
+
+
+def serialize_reservation(db, reservation: ReservationDB) -> ReservationResponse:
+    product = db.query(ProductDB).filter(ProductDB.id == reservation.product_id).first()
+    return ReservationResponse(
+        id=reservation.id,
+        product_id=reservation.product_id,
+        product_name=product.name if product else "Producto",
+        total_price=reservation.total_price,
+        deposit_amount=reservation.deposit_amount,
+        remaining_amount=reservation.total_price - reservation.deposit_amount,
+        customer_name=reservation.customer_name,
+        note=reservation.note,
+        hold_until=reservation.hold_until,
+        status=reservation.status,
+        deposit_transaction_id=reservation.deposit_transaction_id,
+        final_transaction_id=reservation.final_transaction_id,
+        created_at=reservation.created_at,
+        updated_at=reservation.updated_at,
+        completed_at=reservation.completed_at,
+        cancelled_at=reservation.cancelled_at,
+    )
+
+
+def validate_reservation_amounts(deposit_amount: int, total_price: int):
+    if not isinstance(deposit_amount, int) or deposit_amount <= 0 or deposit_amount >= total_price:
+        raise HTTPException(status_code=422, detail="El abono debe ser menor al precio. Si ya pagó todo, usa Registrar venta.")
 
 
 def serialize_upcoming_product(db, product: UpcomingProductDB) -> UpcomingProductResponse:
@@ -831,6 +946,8 @@ def admin_update_transaction(transaction_id: int, payload: TransactionUpdate):
         transaction = db.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
         if not transaction:
             raise HTTPException(status_code=404, detail="Transacción no encontrada")
+        if transaction.reservation_id:
+            raise HTTPException(status_code=409, detail="Las transacciones de un apartado no se pueden editar")
 
         updates = payload.model_dump(exclude_unset=True)
         next_type = updates.get("type", transaction.type)
@@ -856,6 +973,8 @@ def admin_delete_transaction(transaction_id: int):
         transaction = db.query(TransactionDB).filter(TransactionDB.id == transaction_id).first()
         if not transaction:
             raise HTTPException(status_code=404, detail="Transacción no encontrada")
+        if transaction.reservation_id:
+            raise HTTPException(status_code=409, detail="No puedes eliminar esta transacción. Usa Cancelar apartado")
         result = serialize_transaction(transaction)
         db.delete(transaction)
         db.commit()
@@ -1005,6 +1124,10 @@ def admin_update_product(product_id: int, payload: ProductAdminUpdate):
         db.close()
         raise HTTPException(status_code=404, detail="Product not found")
     validate_product_payload(payload, db, existing_category_id=product.category_id)
+    active_reservation = db.query(ReservationDB).filter(ReservationDB.product_id == product.id, ReservationDB.status == "activa").first()
+    if active_reservation and (payload.is_active is False or payload.is_sold is not None):
+        db.close()
+        raise HTTPException(status_code=409, detail="Cancela el apartado antes de cambiar la disponibilidad del producto")
 
     updates = payload.model_dump(exclude_unset=True)
     if "name" in updates and updates["name"] is not None:
@@ -1036,6 +1159,9 @@ def admin_delete_product(product_id: int):
         db.close()
         raise HTTPException(status_code=404, detail="Product not found")
 
+    if db.query(ReservationDB).filter(ReservationDB.product_id == product.id, ReservationDB.status == "activa").first():
+        db.close()
+        raise HTTPException(status_code=409, detail="Cancela el apartado antes de retirar el producto")
     product.is_active = False
     db.commit()
     db.refresh(product)
@@ -1053,6 +1179,8 @@ def admin_update_inventory(product_id: int, payload: InventoryUpdate):
             raise HTTPException(status_code=404, detail="Producto no encontrado")
 
         updates = payload.model_dump(exclude_unset=True)
+        if product.is_reserved and "is_sold" in updates:
+            raise HTTPException(status_code=409, detail="Completa el pago o cancela el apartado antes de cambiar la disponibilidad")
         if "is_sold" in updates:
             updates["stock_quantity"] = 0 if updates["is_sold"] else 1
         for field, value in updates.items():
@@ -1074,6 +1202,7 @@ def admin_register_sale(product_id: int, payload: SaleCreate):
                 ProductDB.id == product_id,
                 ProductDB.is_active == True,
                 or_(ProductDB.is_sold == False, ProductDB.is_sold.is_(None)),
+                or_(ProductDB.is_reserved == False, ProductDB.is_reserved.is_(None)),
             )
             .update({"is_sold": True, "stock_quantity": 0}, synchronize_session=False)
         )
@@ -1081,6 +1210,8 @@ def admin_register_sale(product_id: int, payload: SaleCreate):
             product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
             if not product:
                 raise HTTPException(status_code=404, detail="Producto no encontrado")
+            if product.is_reserved:
+                raise HTTPException(status_code=409, detail="El producto está apartado. Usa Completar pago")
             raise HTTPException(status_code=409, detail="El producto ya fue vendido")
 
         product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
@@ -1101,6 +1232,151 @@ def admin_register_sale(product_id: int, payload: SaleCreate):
         db.rollback()
         raise
     except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/reservations", response_model=ReservationResponse, status_code=201, dependencies=[Depends(require_admin)])
+def admin_create_reservation(payload: ReservationCreate):
+    db = SessionLocal()
+    try:
+        product = db.query(ProductDB).filter(ProductDB.id == payload.product_id).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+        total_price = payload.total_price if payload.total_price is not None else round(product.price)
+        validate_reservation_amounts(payload.deposit_amount, total_price)
+        updated = db.query(ProductDB).filter(
+            ProductDB.id == payload.product_id,
+            ProductDB.is_active == True,
+            or_(ProductDB.is_sold == False, ProductDB.is_sold.is_(None)),
+            or_(ProductDB.is_reserved == False, ProductDB.is_reserved.is_(None)),
+        ).update({"is_reserved": True}, synchronize_session=False)
+        if updated != 1:
+            if product.is_sold:
+                raise HTTPException(status_code=409, detail="El producto ya fue vendido")
+            if product.is_reserved:
+                raise HTTPException(status_code=409, detail="El producto ya está apartado")
+            raise HTTPException(status_code=409, detail="El producto no está disponible")
+        reservation = ReservationDB(
+            product_id=product.id,
+            total_price=total_price,
+            deposit_amount=payload.deposit_amount,
+            customer_name=payload.customer_name.strip() if payload.customer_name else None,
+            note=payload.note.strip() if payload.note else None,
+            hold_until=payload.hold_until,
+            status="activa",
+        )
+        db.add(reservation)
+        db.flush()
+        if payload.create_income:
+            transaction = TransactionDB(
+                type="ingreso",
+                amount=payload.deposit_amount,
+                category="Abono de apartado",
+                description=f"Abono de apartado: {product.name}",
+                date=costa_rica_today(),
+                payment_method=payload.payment_method,
+                product_id=product.id,
+                reservation_id=reservation.id,
+            )
+            db.add(transaction)
+            db.flush()
+            reservation.deposit_transaction_id = transaction.id
+        db.commit()
+        db.refresh(reservation)
+        return serialize_reservation(db, reservation)
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="El producto ya está apartado") from error
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.get("/admin/reservations", response_model=List[ReservationResponse], dependencies=[Depends(require_admin)])
+def admin_list_reservations(status: Optional[Literal["activa", "completada", "cancelada"]] = Query(None)):
+    db = SessionLocal()
+    try:
+        query = db.query(ReservationDB)
+        if status:
+            query = query.filter(ReservationDB.status == status)
+        return [serialize_reservation(db, item) for item in query.order_by(ReservationDB.created_at.desc()).all()]
+    finally:
+        db.close()
+
+
+@app.post("/admin/reservations/{reservation_id}/complete", response_model=ReservationResponse, dependencies=[Depends(require_admin)])
+def admin_complete_reservation(reservation_id: int, payload: ReservationComplete):
+    db = SessionLocal()
+    try:
+        reservation = db.query(ReservationDB).filter(ReservationDB.id == reservation_id).first()
+        if not reservation:
+            raise HTTPException(status_code=404, detail="Apartado no encontrado")
+        if reservation.status != "activa":
+            raise HTTPException(status_code=409, detail="Este apartado ya no está activo")
+        product = db.query(ProductDB).filter(ProductDB.id == reservation.product_id).first()
+        if not product or not product.is_reserved:
+            raise HTTPException(status_code=409, detail="El producto ya no tiene un apartado activo")
+        amount = payload.amount if payload.amount is not None else reservation.total_price - reservation.deposit_amount
+        if not isinstance(amount, int) or amount <= 0:
+            raise HTTPException(status_code=422, detail="El saldo debe ser un entero mayor que 0")
+        if payload.create_income:
+            transaction = TransactionDB(
+                type="ingreso", amount=amount, category="Saldo de apartado",
+                description=f"Saldo de apartado: {product.name}", date=costa_rica_today(),
+                payment_method=payload.payment_method, product_id=product.id, reservation_id=reservation.id,
+            )
+            db.add(transaction)
+            db.flush()
+            reservation.final_transaction_id = transaction.id
+        product.is_reserved = False
+        product.is_sold = True
+        product.stock_quantity = 0
+        reservation.status = "completada"
+        reservation.completed_at = datetime.utcnow()
+        reservation.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(reservation)
+        return serialize_reservation(db, reservation)
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/reservations/{reservation_id}/cancel", response_model=ReservationResponse, dependencies=[Depends(require_admin)])
+def admin_cancel_reservation(reservation_id: int, payload: ReservationCancel):
+    db = SessionLocal()
+    try:
+        reservation = db.query(ReservationDB).filter(ReservationDB.id == reservation_id).first()
+        if not reservation:
+            raise HTTPException(status_code=404, detail="Apartado no encontrado")
+        if reservation.status != "activa":
+            raise HTTPException(status_code=409, detail="Este apartado ya no está activo")
+        product = db.query(ProductDB).filter(ProductDB.id == reservation.product_id).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+        if payload.deposit_action == "devolver" and reservation.deposit_transaction_id:
+            db.add(TransactionDB(
+                type="gasto", amount=reservation.deposit_amount, category="Devolución de abono",
+                description=f"Devolución de abono: {product.name}", date=costa_rica_today(),
+                payment_method="otro", product_id=product.id, reservation_id=reservation.id,
+            ))
+        product.is_reserved = False
+        product.is_sold = False
+        product.stock_quantity = 1
+        reservation.status = "cancelada"
+        reservation.cancelled_at = datetime.utcnow()
+        reservation.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(reservation)
+        return serialize_reservation(db, reservation)
+    except HTTPException:
         db.rollback()
         raise
     finally:

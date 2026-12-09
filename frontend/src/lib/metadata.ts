@@ -55,6 +55,7 @@ export function detailImageUrl(image: string | null | undefined) {
 }
 
 export function productMetadataDescription(product: Product) {
+  if (product.is_reserved) return "Apartado. Pregúntanos por prendas similares.";
   if (product.is_sold) return "Vendido. Pregúntanos por prendas similares.";
 
   const parts = [
