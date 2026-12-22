@@ -109,6 +109,9 @@ export default function AdminPage() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeMessage, setWelcomeMessage] = useState(welcomeMessages[0]);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [createSaveError, setCreateSaveError] = useState("");
+  const [createImagesKey, setCreateImagesKey] = useState(0);
+  const [productImageErrors, setProductImageErrors] = useState<Record<number, string>>({});
   const [categoryFilter, setCategoryFilter] = useState<"all" | "uncategorized">("all");
   const [updatingCategory, setUpdatingCategory] = useState<{ productId: number; categoryId: number } | null>(null);
   const createImagesRef = useRef<ProductImagesFieldHandle>(null);
@@ -162,7 +165,13 @@ export default function AdminPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      throw new Error(data?.detail || "Admin request failed");
+      const detail = data?.detail;
+      const message = typeof detail === "string" && detail.trim()
+        ? detail
+        : Array.isArray(detail) && detail[0]?.msg
+          ? `Revisa los datos del producto e inténtalo de nuevo.`
+          : "No se pudo completar la solicitud. Revisa los datos e inténtalo de nuevo.";
+      throw new Error(message);
     }
 
     return res.json();
@@ -179,16 +188,23 @@ export default function AdminPage() {
         if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
       };
       request.onerror = () => reject(new Error("No se pudo conectar para cargar la imagen"));
+      request.ontimeout = () => reject(new Error("La carga de la imagen tardó demasiado. Inténtalo de nuevo."));
       request.onload = () => {
         const dataResponse = (() => { try { return JSON.parse(request.responseText); } catch { return null; } })();
         if (request.status === 401) {
           handleSessionInvalid();
           reject(new Error("La sesión administrativa ya no es válida"));
         } else if (request.status >= 200 && request.status < 300) {
+          const imageUrl = dataResponse?.image_url;
+          if (typeof imageUrl !== "string" || !imageUrl.trim() || imageUrl.startsWith("blob:")) {
+            reject(new Error("No se recibió la dirección de la imagen subida. Inténtalo de nuevo."));
+            return;
+          }
           onProgress(100);
-          resolve(dataResponse as { image_url: string });
+          resolve({ image_url: imageUrl });
         } else {
-          reject(new Error(dataResponse?.detail || `No se pudo cargar la imagen (${request.status})`));
+          const detail = dataResponse?.detail;
+          reject(new Error(typeof detail === "string" && detail.trim() ? detail : `No se pudo cargar la imagen (${request.status})`));
         }
       };
       request.send(data);
@@ -352,28 +368,41 @@ export default function AdminPage() {
     const costPrice = form.cost_price.trim() ? Number(form.cost_price) : null;
 
     if (!form.name.trim()) {
+      setCreateSaveError("El nombre del producto es obligatorio");
       setFeedback({ type: "error", message: "El nombre del producto es obligatorio" });
       return;
     }
 
     if (!Number.isFinite(price) || price <= 0) {
+      setCreateSaveError("El precio debe ser un número positivo");
       setFeedback({ type: "error", message: "El precio debe ser un número positivo" });
       return;
     }
 
     if (costPrice !== null && (!Number.isInteger(costPrice) || costPrice < 0)) {
+      setCreateSaveError("El costo debe ser un entero mayor o igual que 0");
       setFeedback({ type: "error", message: "El costo debe ser un entero mayor o igual que 0" });
       return;
     }
 
     setSavingProduct(true);
+    setCreateSaveError("");
     try {
       const imagesReady = createImagesRef.current ? await createImagesRef.current.uploadPending(async (file, onProgress) => (await uploadImage(file, onProgress)).image_url) : true;
       if (!imagesReady) {
-        setFeedback({ type: "error", message: "Corrige o reintenta las imágenes marcadas con error antes de guardar." });
+        const message = "No se pudieron subir todas las fotos. Corrige o reintenta las imágenes marcadas con error antes de guardar. El producto no se guardó.";
+        setCreateSaveError(message);
+        setFeedback({ type: "error", message });
         return;
       }
-      const imageUrls = createImagesRef.current?.getItems().map((item) => item.url) || [];
+      const items = createImagesRef.current?.getItems() || [];
+      const imageUrls = items.map((item) => item.url);
+      if (items.some((item) => item.file || !item.url || item.url.startsWith("blob:"))) {
+        const message = "Una foto aún no terminó de subirse. Espera a que cargue o reinténtala antes de guardar. El producto no se guardó.";
+        setCreateSaveError(message);
+        setFeedback({ type: "error", message });
+        return;
+      }
       await adminRequest<Product>("/admin/products", {
         method: "POST",
         body: JSON.stringify({
@@ -393,10 +422,14 @@ export default function AdminPage() {
       });
 
       setForm(emptyForm);
+      setCreateImagesKey((current) => current + 1);
+      setCreateSaveError("");
       setFeedback({ type: "success", message: "Producto agregado correctamente" });
       await loadProducts();
     } catch (error) {
-      setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo agregar el producto" });
+      const message = error instanceof Error ? error.message : "No se pudo agregar el producto";
+      setCreateSaveError(message);
+      setFeedback({ type: "error", message });
     } finally {
       setSavingProduct(false);
     }
@@ -406,19 +439,32 @@ export default function AdminPage() {
     const field = productImagesRefs.current[product.id];
     if (!field) return;
     setUploadingImage(`product-${product.id}`);
+    setProductImageErrors((current) => ({ ...current, [product.id]: "" }));
     try {
       const imagesReady = await field.uploadPending(async (file, onProgress) => (await uploadImage(file, onProgress)).image_url);
       if (!imagesReady) {
-        setFeedback({ type: "error", message: "Corrige o reintenta las imágenes marcadas con error." });
+        const message = "No se pudieron subir todas las fotos. Corrige o reintenta las imágenes marcadas con error. Las imágenes no se guardaron.";
+        setProductImageErrors((current) => ({ ...current, [product.id]: message }));
+        setFeedback({ type: "error", message });
         return;
       }
-      await updateProduct(product.id, { images: field.getItems().map((item) => item.url) }, "Imágenes actualizadas correctamente");
+      const items = field.getItems();
+      if (items.some((item) => item.file || !item.url || item.url.startsWith("blob:"))) {
+        const message = "Una foto aún no terminó de subirse. Espera a que cargue o reinténtala antes de guardar. Las imágenes no se guardaron.";
+        setProductImageErrors((current) => ({ ...current, [product.id]: message }));
+        setFeedback({ type: "error", message });
+        return;
+      }
+      const saved = await updateProduct(product.id, { images: items.map((item) => item.url) }, "Imágenes actualizadas correctamente");
+      if (!saved) {
+        setProductImageErrors((current) => ({ ...current, [product.id]: "No se pudieron guardar las imágenes. Revisa el mensaje y inténtalo de nuevo; tus fotos siguen aquí." }));
+      }
     } finally {
       setUploadingImage(null);
     }
   }
 
-  async function updateProduct(productId: number, payload: Record<string, unknown>, message: string) {
+  async function updateProduct(productId: number, payload: Record<string, unknown>, message: string): Promise<boolean> {
     try {
       await adminRequest<Product>(`/admin/products/${productId}`, {
         method: "PATCH",
@@ -430,8 +476,10 @@ export default function AdminPage() {
         ? " El ingreso de la venta anterior permanece registrado en Finanzas."
         : "";
       setFeedback({ type: "success", message: `${message}${availabilityNotice}` });
+      return true;
     } catch (error) {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudo actualizar el producto" });
+      return false;
     }
   }
 
@@ -686,7 +734,7 @@ export default function AdminPage() {
                 </select>
                  <input className="admin-input" value={form.availability_note} onChange={(event) => setForm({ ...form, availability_note: event.target.value })} placeholder="Nota de disponibilidad" />
                  <textarea className="admin-input min-h-[110px] md:col-span-2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Descripción" />
-                 <ProductImagesField ref={createImagesRef} />
+                 <ProductImagesField key={createImagesKey} ref={createImagesRef} />
                  <textarea className="admin-input min-h-[90px]" value={form.sizes} onChange={(event) => setForm({ ...form, sizes: event.target.value })} placeholder="Tallas, separadas por coma o línea" />
                  <textarea className="admin-input min-h-[90px]" value={form.colors} onChange={(event) => setForm({ ...form, colors: event.target.value })} placeholder="Colores, separados por coma o línea" />
 
@@ -703,6 +751,7 @@ export default function AdminPage() {
                   ))}
                 </div>
 
+                 {createSaveError && <p role="alert" className="rounded-2xl border border-red-400/50 bg-red-400/10 px-4 py-3 text-[13px] leading-relaxed text-red-300 md:col-span-2">{createSaveError}</p>}
                  <button disabled={savingProduct} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-12 w-full rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 md:static md:w-fit md:shadow-none md:col-span-2">
                     {savingProduct ? "Guardando..." : "Agregar producto"}
                 </button>
@@ -755,7 +804,7 @@ export default function AdminPage() {
                        </div>
                       <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
                       {product.availability_note && <p className="text-[13px] text-gold-accent">{product.availability_note}</p>}
-                       <ProductImagesField ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
+                       <ProductImagesField key={`${product.id}:${product.images.join("|")}`} ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
                     </div>
                     <div className="flex flex-col gap-2 md:min-w-[230px]">
                       <div className="flex gap-2">
@@ -776,6 +825,7 @@ export default function AdminPage() {
                        <button type="button" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-11 rounded-full bg-white px-4 py-2 text-[13px] text-black shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent disabled:opacity-50 md:static md:shadow-none" onClick={() => void saveProductImages(product)} disabled={uploadingImage !== null}>
                          {uploadingImage === `product-${product.id}` ? "Guardando imágenes..." : "Guardar imágenes"}
                        </button>
+                       {productImageErrors[product.id] && <p role="alert" className="rounded-xl border border-red-400/50 bg-red-400/10 px-3 py-2 text-[12px] leading-relaxed text-red-300">{productImageErrors[product.id]}</p>}
                       <button className="rounded-full border border-red-400/30 px-4 py-2 text-[13px] text-red-300 transition-all duration-300 hover:border-red-300/70 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => handleDelete(product)} disabled={!product.is_active}>
                          Eliminar
                       </button>

@@ -201,11 +201,11 @@ const ProductImagesField = forwardRef<ProductImagesFieldHandle, Props>(function 
   }, []);
 
   const updateItems = useCallback((next: ProductImageItem[] | ((current: ProductImageItem[]) => ProductImageItem[])) => {
-    setItems((current) => {
-      const value = typeof next === "function" ? next(current) : next;
-      itemsRef.current = value;
-      return value;
-    });
+    // Keep the ref in sync synchronously: getItems() must return the latest
+    // uploaded URLs immediately after an upload resolves, before React renders.
+    const value = typeof next === "function" ? next(itemsRef.current) : next;
+    itemsRef.current = value;
+    setItems(value);
   }, []);
 
   function addFiles(event: React.ChangeEvent<HTMLInputElement>) {
@@ -302,6 +302,9 @@ const ProductImagesField = forwardRef<ProductImagesFieldHandle, Props>(function 
           fingerprintsInProgress.current.add(processed.fingerprint);
           activeFingerprint = processed.fingerprint;
           const uploadedUrl = await upload(processed.file, (progress) => updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, progress } : entry)));
+          if (!uploadedUrl || typeof uploadedUrl !== "string" || uploadedUrl.startsWith("blob:")) {
+            throw new Error("No se recibió la dirección de la foto subida. Inténtalo de nuevo.");
+          }
           updateItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, url: uploadedUrl, previewUrl: uploadedUrl, file: undefined, fingerprint: processed.fingerprint, compressedSize: processed.file.size, state: "listo", progress: 100, error: undefined } : entry));
           fingerprintsInProgress.current.delete(processed.fingerprint);
         } catch (error) {
@@ -313,7 +316,14 @@ const ProductImagesField = forwardRef<ProductImagesFieldHandle, Props>(function 
       }
     }
     await Promise.all([worker(), worker()]);
-    return !failed;
+    if (failed) return false;
+    // A candidate that is still present must have a real uploaded URL; a local
+    // blob: preview means the upload did not actually finish.
+    const incomplete = candidates.some((candidate) => {
+      const entry = itemsRef.current.find((item) => item.id === candidate.id);
+      return entry ? Boolean(entry.file) || !entry.url || entry.url.startsWith("blob:") : false;
+    });
+    return !incomplete;
   }, [updateItems]);
 
   useImperativeHandle(ref, () => ({

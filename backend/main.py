@@ -477,11 +477,11 @@ def normalize_image_url(image: str) -> str:
 def require_admin(authorization: Optional[str] = Header(None)):
     admin_token = os.getenv("ADMIN_TOKEN")
     if not admin_token:
-        raise HTTPException(status_code=503, detail="Admin access is not configured")
+        raise HTTPException(status_code=503, detail="El acceso administrativo no está configurado")
 
     expected = f"Bearer {admin_token}"
     if authorization != expected:
-        raise HTTPException(status_code=401, detail="Invalid admin token")
+        raise HTTPException(status_code=401, detail="Token administrativo no válido")
 
 
 CR_TIMEZONE = timezone(timedelta(hours=-6))
@@ -545,6 +545,8 @@ def validate_upcoming_payload(payload: UpcomingProductCreate | UpcomingProductUp
         raise HTTPException(status_code=400, detail="Price must be a positive number")
     if payload.images is not None and any(not image.strip() for image in payload.images):
         raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
+    if payload.images is not None and any(image.strip().lower().startswith("blob:") for image in payload.images):
+        raise HTTPException(status_code=422, detail="Las fotos deben terminar de subirse antes de guardar el producto")
 
 
 def validate_category_id(db, category_id: Optional[int], required: bool = True, existing_category_id: Optional[int] = None):
@@ -568,6 +570,8 @@ def validate_product_payload(payload: ProductAdminCreate | ProductAdminUpdate, d
         raise HTTPException(status_code=400, detail="Price must be a positive number")
     if payload.images is not None and any(not image.strip() for image in payload.images):
         raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
+    if payload.images is not None and any(image.strip().lower().startswith("blob:") for image in payload.images):
+        raise HTTPException(status_code=422, detail="Las fotos deben terminar de subirse antes de guardar el producto")
     if is_create:
         validate_category_id(db, payload.category_id)
     elif "category_id" in payload.model_fields_set:
@@ -1069,7 +1073,7 @@ async def admin_upload_image(file: UploadFile = File(...)):
             os.getenv("CLOUDINARY_API_SECRET"),
         ]
     ):
-        raise HTTPException(status_code=503, detail="Cloudinary image storage is not configured")
+        raise HTTPException(status_code=503, detail="El almacenamiento de imágenes no está configurado. Avisa al administrador.")
 
     try:
         upload = cloudinary.uploader.upload(
@@ -1080,7 +1084,7 @@ async def admin_upload_image(file: UploadFile = File(...)):
             overwrite=False,
         )
     except Exception as error:
-        raise HTTPException(status_code=502, detail="Unable to upload image to Cloudinary") from error
+        raise HTTPException(status_code=502, detail="No se pudo subir la foto. Inténtalo de nuevo.") from error
 
     image_url = upload.get("secure_url", "")
     if not is_cloudinary_url(image_url):
