@@ -40,9 +40,15 @@ def upgrade():
             sa.Column("completed_at", sa.DateTime(), nullable=True),
             sa.Column("cancelled_at", sa.DateTime(), nullable=True),
         )
-    op.create_index("ix_reservations_product_id", "reservations", ["product_id"], unique=False)
-    op.create_index("ix_reservations_id", "reservations", ["id"], unique=False)
-    op.create_index("ix_transactions_reservation_id", "transactions", ["reservation_id"], unique=False)
+    inspector = inspect(bind)
+    reservation_indexes = {index["name"] for index in inspector.get_indexes("reservations")}
+    if "ix_reservations_product_id" not in reservation_indexes:
+        op.create_index("ix_reservations_product_id", "reservations", ["product_id"], unique=False)
+    if "ix_reservations_id" not in reservation_indexes:
+        op.create_index("ix_reservations_id", "reservations", ["id"], unique=False)
+    transaction_indexes = {index["name"] for index in inspector.get_indexes("transactions")}
+    if "ix_transactions_reservation_id" not in transaction_indexes:
+        op.create_index("ix_transactions_reservation_id", "transactions", ["reservation_id"], unique=False)
     bind.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_reservation_product ON reservations (product_id) WHERE status = 'activa'"))
 
 

@@ -39,7 +39,7 @@ export default function ProductFilters({ products, siteOrigin }: { products: Pro
 
   return (
     <>
-      <div className="mb-8 grid grid-cols-1 gap-3 rounded-[18px] border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-1 gap-3 rounded-[18px] border border-line bg-surface/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-2 text-[12px] uppercase tracking-[0.12em] text-iron-gray">
            Categoría
           <select className="admin-input text-sm normal-case tracking-normal" value={category} onChange={(event) => setCategory(event.target.value)}>

@@ -39,7 +39,7 @@ function SectionTitle({ label, title }: { label: string; title: string }) {
         {label}
       </p>
       <h2
-        className="text-[53px] tracking-[-3.18px] text-white"
+        className="text-[53px] tracking-[-3.18px] text-ink"
         style={{ fontWeight: 450, lineHeight: 0.8 }}
       >
         {title}

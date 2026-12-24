@@ -76,7 +76,7 @@ export default function GlobalCursor() {
         cursor.style.width = '50px';
         cursor.style.height = '50px';
         cursor.style.background = 'rgba(255, 255, 255, 0.1)';
-        cursor.style.borderColor = '#c9a962';
+        cursor.style.borderColor = '#A8326F';
       } else {
         cursor.style.width = '20px';
         cursor.style.height = '20px';

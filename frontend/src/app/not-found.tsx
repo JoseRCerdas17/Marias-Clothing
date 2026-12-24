@@ -5,9 +5,9 @@ export default function NotFound() {
     <main className="bg-carbon-canvas min-h-screen flex items-center justify-center px-6">
       <div className="text-center max-w-[500px]">
         <div className="relative mb-8">
-          <div className="absolute inset-0 bg-gradient-to-br from-gold-accent/20 to-transparent rounded-full blur-3xl opacity-30 mx-auto w-[200px] h-[200px]" />
+          <div className="absolute inset-0 bg-gradient-to-br from-accent-dark/20 to-transparent rounded-full blur-3xl opacity-30 mx-auto w-[200px] h-[200px]" />
           <span
-            className="relative text-[120px] md:text-[180px] font-light text-white/10 leading-none"
+            className="relative text-[120px] md:text-[180px] font-light text-ink/10 leading-none"
             style={{ fontFamily: "var(--font-cormorant)" }}
           >
             404
@@ -15,7 +15,7 @@ export default function NotFound() {
         </div>
 
         <h1
-          className="text-[32px] md:text-[42px] tracking-[-0.02em] text-white mb-4"
+          className="text-[32px] md:text-[42px] tracking-[-0.02em] text-ink mb-4"
           style={{ fontFamily: "var(--font-cormorant)", fontWeight: 400 }}
         >
           Page not found
@@ -30,7 +30,7 @@ export default function NotFound() {
 
         <Link
           href="/"
-          className="inline-block px-8 py-4 rounded-full bg-white text-black text-[15px] tracking-[-0.30px] hover:bg-gold-accent hover:text-white transition-all duration-300"
+          className="inline-block px-8 py-4 rounded-full bg-accent text-ink text-[15px] tracking-[-0.30px] hover:bg-gold-accent hover:text-ink transition-all duration-300"
           style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
         >
           Return Home

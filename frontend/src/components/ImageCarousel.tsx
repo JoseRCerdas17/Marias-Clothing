@@ -45,7 +45,7 @@ export default function ImageCarousel({ images, alt, className = "", imageClassN
         <>
           <button
             type="button"
-            className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-[24px] text-white backdrop-blur-sm transition-all duration-300 hover:bg-gold-accent active:scale-95"
+            className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-ink/70 text-[24px] text-cream backdrop-blur-sm transition-all duration-300 hover:bg-gold-accent hover:text-ink active:scale-95"
             onClick={showPrevious}
             aria-label="Previous image"
           >
@@ -53,19 +53,19 @@ export default function ImageCarousel({ images, alt, className = "", imageClassN
           </button>
           <button
             type="button"
-            className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-[24px] text-white backdrop-blur-sm transition-all duration-300 hover:bg-gold-accent active:scale-95"
+            className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-ink/70 text-[24px] text-cream backdrop-blur-sm transition-all duration-300 hover:bg-gold-accent hover:text-ink active:scale-95"
             onClick={showNext}
             aria-label="Next image"
           >
             ›
           </button>
 
-          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2 rounded-full bg-black/55 px-3 py-2 backdrop-blur-sm">
+          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2 rounded-full bg-ink/55 px-3 py-2 backdrop-blur-sm">
             {images.map((image, index) => (
               <button
                 key={`${image}-${index}`}
                 type="button"
-                className={`h-2 rounded-full transition-all duration-300 ${index === activeIndex ? "w-5 bg-gold-accent" : "w-2 bg-white/60"}`}
+                className={`h-2 rounded-full transition-all duration-300 ${index === activeIndex ? "w-5 bg-gold-accent" : "w-2 bg-line/80"}`}
                 onClick={() => setActiveIndex(index)}
                 aria-label={`Show image ${index + 1}`}
               />

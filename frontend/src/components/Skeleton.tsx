@@ -7,7 +7,7 @@ function Skeleton({ className = "" }: { className?: string }) {
 }
 
 export function ProductCardSkeleton({ light = false }: { light?: boolean }) {
-  const bgClass = light ? "bg-white/50" : "bg-ash-veil/10";
+  const bgClass = light ? "bg-line" : "bg-line/60";
   const textClass = light ? "bg-iron-gray/20" : "bg-smoke/20";
 
   return (
@@ -37,7 +37,7 @@ export function ProductGridSkeleton({ count = 4, light = false }: { count?: numb
 export function CategoryCardSkeleton() {
   return (
     <div className="glass rounded-[20px] p-[32px] md:p-[40px] text-center">
-      <Skeleton className="h-[22px] w-[70%] mx-auto bg-white/20 rounded mb-[12px]" />
+      <Skeleton className="h-[22px] w-[70%] mx-auto bg-line/20 rounded mb-[12px]" />
       <Skeleton className="h-[15px] w-[50%] mx-auto bg-smoke/20 rounded" />
     </div>
   );
@@ -48,17 +48,17 @@ export function HeroSkeleton() {
     <section className="min-h-screen bg-carbon-canvas flex flex-col items-center justify-center pt-[100px] pb-[120px] px-6">
       <div className="relative w-full max-w-[800px] aspect-square flex items-center justify-center">
         <div className="relative w-[65%] h-[75%] animate-pulse">
-          <div className="absolute inset-0 bg-ash-veil/10 rounded-full blur-3xl" />
-          <Skeleton className="w-full h-full rounded-[20px] bg-white/10" />
+          <div className="absolute inset-0 bg-line/60 rounded-full blur-3xl" />
+          <Skeleton className="w-full h-full rounded-[20px] bg-line/10" />
         </div>
       </div>
 
       <div className="mt-[47px] text-center space-y-[12px]">
-        <Skeleton className="h-[21px] w-[180px] mx-auto bg-ash-veil/20 rounded" />
-        <Skeleton className="h-[72px] w-[320px] mx-auto bg-white/20 rounded" />
+        <Skeleton className="h-[21px] w-[180px] mx-auto bg-line rounded" />
+        <Skeleton className="h-[72px] w-[320px] mx-auto bg-line/20 rounded" />
       </div>
 
-      <Skeleton className="mt-[41px] h-[54px] w-[180px] bg-white/20 rounded-full" />
+      <Skeleton className="mt-[41px] h-[54px] w-[180px] bg-line/20 rounded-full" />
     </section>
   );
 }

@@ -57,7 +57,7 @@ export default function Header() {
           <nav className="flex items-center justify-between px-4 md:px-6 max-w-[1400px] mx-auto">
             <Link
               href="/"
-               className="text-[24px] md:text-[28px] font-light tracking-[-0.02em] text-white hover:text-gold-accent transition-colors duration-300"
+               className="text-[24px] md:text-[28px] font-light tracking-[-0.02em] text-ink hover:text-accent-dark transition-colors duration-300"
               style={{ fontFamily: "var(--font-cormorant)" }}
             >
                Maria&apos;s Clothing
@@ -81,7 +81,7 @@ export default function Header() {
                         key={link.href}
                         href={link.href}
                         className={`text-[14px] tracking-[-0.30px] transition-all duration-300 link-underline ${
-                          pathname === link.href ? "text-gold-accent" : "text-bone-white hover:text-gold-accent"
+                          pathname === link.href ? "text-accent-dark" : "text-bone-white hover:text-accent-dark"
                         }`}
                         style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 400 }}
                       >
@@ -94,7 +94,7 @@ export default function Header() {
             </div>
 
             <div className="flex items-center gap-3">
-              <a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366] text-black transition-transform hover:scale-105 md:h-11 md:w-11" aria-label="WhatsApp">
+              <a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366] text-ink transition-transform hover:scale-105 md:h-11 md:w-11" aria-label="WhatsApp">
                 <span className="text-[12px] font-bold">WA</span>
               </a>
               <a
@@ -111,7 +111,7 @@ export default function Header() {
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.5"
-                  className="text-white"
+                  className="text-ink"
                 >
                   <rect x="2" y="2" width="20" height="20" rx="5" />
                   <circle cx="12" cy="12" r="4" />
@@ -131,7 +131,7 @@ export default function Header() {
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.5"
-                  className="text-white"
+                  className="text-ink"
                 >
                   <path d="M3 12h18M3 6h18M3 18h18" />
                 </svg>
@@ -147,7 +147,7 @@ export default function Header() {
         }`}
       >
         <div
-          className="absolute inset-0 bg-black/90 backdrop-blur-lg"
+          className="absolute inset-0 bg-ink/90 backdrop-blur-lg"
           onClick={() => setMobileMenuOpen(false)}
         />
 
@@ -157,9 +157,9 @@ export default function Header() {
           }`}
         >
           <div className="flex flex-col h-full">
-            <div className="flex items-center justify-between p-6 border-b border-white/10">
+            <div className="flex items-center justify-between p-6 border-b border-line">
               <span
-                className="text-[24px] text-white"
+                className="text-[24px] text-ink"
                 style={{ fontFamily: "var(--font-cormorant)" }}
               >
                 Menu
@@ -169,7 +169,7 @@ export default function Header() {
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-white">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-ink">
                   <path d="M18 6L6 18M6 6l12 12" />
                 </svg>
               </button>
@@ -189,8 +189,8 @@ export default function Header() {
                       <Link
                         key={link.href}
                         href={link.href}
-                        className={`flex items-center px-6 py-4 text-[16px] transition-colors duration-300 active:bg-white/5 ${
-                          pathname === link.href ? "text-gold-accent" : "text-bone-white"
+                        className={`flex items-center px-6 py-4 text-[16px] transition-colors duration-300 active:bg-line/5 ${
+                          pathname === link.href ? "text-accent-dark" : "text-bone-white"
                         }`}
                         style={{ fontFamily: "var(--font-dm-sans)" }}
                         onClick={() => setMobileMenuOpen(false)}
@@ -203,7 +203,7 @@ export default function Header() {
               ))}
             </div>
 
-            <div className="p-6 border-t border-white/10">
+            <div className="p-6 border-t border-line">
               <a
                 href={storeInfo.instagramUrl}
                 target="_blank"

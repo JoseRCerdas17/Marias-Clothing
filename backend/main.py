@@ -7,13 +7,14 @@ from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, List, Literal
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, nullslast, or_, text
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, UniqueConstraint, nullslast, or_, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.exc import IntegrityError
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import re
+import secrets
 import uuid
 
 load_dotenv()
@@ -119,6 +120,32 @@ class ReservationDB(Base):
     cancelled_at = Column(DateTime, nullable=True)
 
 
+class RaffleDB(Base):
+    __tablename__ = "raffles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    prize = Column(String(1000), nullable=False)
+    status = Column(String(20), nullable=False, default="borrador")
+    winners_count = Column(Integer, nullable=False, default=1)
+    substitutes_count = Column(Integer, nullable=False, default=0)
+    notes = Column(String(1000), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    drawn_at = Column(DateTime, nullable=True)
+
+
+class RaffleEntryDB(Base):
+    __tablename__ = "raffle_entries"
+    __table_args__ = (UniqueConstraint("raffle_id", "handle", name="uq_raffle_entries_raffle_handle"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    raffle_id = Column(Integer, ForeignKey("raffles.id", ondelete="CASCADE"), nullable=False, index=True)
+    handle = Column(String(30), nullable=False)
+    result = Column(String(20), nullable=True)
+    position = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 CANONICAL_CATEGORIES = (
     ("Tops", "tops"),
     ("Pantalones", "pantalones"),
@@ -167,6 +194,8 @@ def ensure_schema():
     ReservationDB.__table__.create(bind=engine, checkfirst=True)
     with engine.begin() as connection:
         connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_reservation_product ON reservations (product_id) WHERE status = 'activa'"))
+    RaffleDB.__table__.create(bind=engine, checkfirst=True)
+    RaffleEntryDB.__table__.create(bind=engine, checkfirst=True)
 
 
 ensure_schema()
@@ -436,6 +465,68 @@ class TransactionListResponse(BaseModel):
     pages: int
 
 
+class RaffleCreate(BaseModel):
+    title: str
+    prize: str
+    winners_count: int = Field(default=1, ge=1)
+    substitutes_count: int = Field(default=0, ge=0)
+    notes: Optional[str] = None
+
+
+class RaffleUpdate(BaseModel):
+    title: Optional[str] = None
+    prize: Optional[str] = None
+    winners_count: Optional[int] = Field(default=None, ge=1)
+    substitutes_count: Optional[int] = Field(default=None, ge=0)
+    notes: Optional[str] = None
+
+
+class RaffleEntryCreate(BaseModel):
+    handle: str
+
+
+class RaffleBulkCreate(BaseModel):
+    text: str
+
+
+class RaffleEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    raffle_id: int
+    handle: str
+    result: Optional[str] = None
+    position: Optional[int] = None
+    created_at: datetime
+    is_duplicate: bool = False
+
+
+class RaffleResponse(BaseModel):
+    id: int
+    title: str
+    prize: str
+    status: str
+    winners_count: int
+    substitutes_count: int
+    notes: Optional[str] = None
+    created_at: datetime
+    drawn_at: Optional[datetime] = None
+    participants_count: int = 0
+
+
+class RaffleDetailResponse(RaffleResponse):
+    entries: List[RaffleEntryResponse] = []
+
+
+class RaffleBulkResponse(BaseModel):
+    added: int
+    added_count: int
+    duplicates: int
+    duplicates_count: int
+    invalid_lines: List[str]
+    invalid: List[str]
+
+
 app = FastAPI(title="Maria's Clothing API", version="1.0.0")
 
 PRODUCT_IMAGES_DIR = Path(__file__).resolve().parent.parent / "ropa"
@@ -683,6 +774,89 @@ def serialize_upcoming_product(db, product: UpcomingProductDB) -> UpcomingProduc
         created_at=product.created_at,
         updated_at=product.updated_at,
     )
+
+
+RAFFLE_HANDLE_PATTERN = re.compile(r"^[a-z0-9._]{1,30}$")
+INSTAGRAM_URL_PATTERN = re.compile(r"instagram\.com/([^/?&#\s]+)", re.IGNORECASE)
+
+
+def normalize_raffle_handle(raw: str) -> Optional[str]:
+    if raw is None:
+        return None
+    text_value = str(raw).strip()
+    if not text_value:
+        return None
+    url_match = INSTAGRAM_URL_PATTERN.search(text_value)
+    candidate = url_match.group(1) if url_match else text_value
+    candidate = re.sub(r"\s+", "", candidate.strip())
+    if candidate.startswith("@"):
+        candidate = candidate[1:]
+    candidate = candidate.lower()
+    if not RAFFLE_HANDLE_PATTERN.match(candidate):
+        return None
+    return candidate
+
+
+def serialize_raffle_entry(entry: RaffleEntryDB, is_duplicate: bool = False) -> RaffleEntryResponse:
+    return RaffleEntryResponse(
+        id=entry.id,
+        raffle_id=entry.raffle_id,
+        handle=entry.handle,
+        result=entry.result,
+        position=entry.position,
+        created_at=entry.created_at,
+        is_duplicate=is_duplicate,
+    )
+
+
+def serialize_raffle(db, raffle: RaffleDB, participants_count: Optional[int] = None) -> RaffleResponse:
+    if participants_count is None:
+        participants_count = db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle.id).count()
+    return RaffleResponse(
+        id=raffle.id,
+        title=raffle.title,
+        prize=raffle.prize,
+        status=raffle.status,
+        winners_count=raffle.winners_count,
+        substitutes_count=raffle.substitutes_count,
+        notes=raffle.notes,
+        created_at=raffle.created_at,
+        drawn_at=raffle.drawn_at,
+        participants_count=participants_count,
+    )
+
+
+def serialize_raffle_detail(db, raffle: RaffleDB) -> RaffleDetailResponse:
+    entries = (
+        db.query(RaffleEntryDB)
+        .filter(RaffleEntryDB.raffle_id == raffle.id)
+        .order_by(RaffleEntryDB.created_at.asc(), RaffleEntryDB.id.asc())
+        .all()
+    )
+    base = serialize_raffle(db, raffle, participants_count=len(entries))
+    return RaffleDetailResponse(
+        **base.model_dump(),
+        entries=[serialize_raffle_entry(entry) for entry in entries],
+    )
+
+
+def get_raffle_or_404(db, raffle_id: int) -> RaffleDB:
+    raffle = db.query(RaffleDB).filter(RaffleDB.id == raffle_id).first()
+    if not raffle:
+        raise HTTPException(status_code=404, detail="Sorteo no encontrado")
+    return raffle
+
+
+def require_raffle_draft(raffle: RaffleDB):
+    if raffle.status != "borrador":
+        raise HTTPException(status_code=409, detail="Este sorteo ya fue sorteado y no se puede modificar la lista de participantes")
+
+
+def validate_raffle_payload(title: Optional[str], prize: Optional[str]):
+    if title is not None and not title.strip():
+        raise HTTPException(status_code=422, detail="El título del sorteo es obligatorio")
+    if prize is not None and not prize.strip():
+        raise HTTPException(status_code=422, detail="El premio del sorteo es obligatorio")
 
 
 CATALOG_PRODUCTS = [
@@ -1527,6 +1701,314 @@ def get_product(slug: str):
     result = serialize_product(db, product)
     db.close()
     return result
+
+
+@app.get("/admin/raffles", response_model=List[RaffleResponse], dependencies=[Depends(require_admin)])
+def admin_list_raffles():
+    db = SessionLocal()
+    try:
+        raffles = db.query(RaffleDB).order_by(RaffleDB.created_at.desc(), RaffleDB.id.desc()).all()
+        return [serialize_raffle(db, raffle) for raffle in raffles]
+    finally:
+        db.close()
+
+
+@app.post("/admin/raffles", response_model=RaffleDetailResponse, status_code=201, dependencies=[Depends(require_admin)])
+def admin_create_raffle(payload: RaffleCreate):
+    validate_raffle_payload(payload.title, payload.prize)
+    db = SessionLocal()
+    try:
+        raffle = RaffleDB(
+            title=payload.title.strip(),
+            prize=payload.prize.strip(),
+            status="borrador",
+            winners_count=payload.winners_count,
+            substitutes_count=payload.substitutes_count,
+            notes=payload.notes.strip() if payload.notes else None,
+        )
+        db.add(raffle)
+        db.commit()
+        db.refresh(raffle)
+        return serialize_raffle_detail(db, raffle)
+    finally:
+        db.close()
+
+
+@app.get("/admin/raffles/{raffle_id}", response_model=RaffleDetailResponse, dependencies=[Depends(require_admin)])
+def admin_get_raffle(raffle_id: int):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        return serialize_raffle_detail(db, raffle)
+    finally:
+        db.close()
+
+
+@app.patch("/admin/raffles/{raffle_id}", response_model=RaffleDetailResponse, dependencies=[Depends(require_admin)])
+@app.put("/admin/raffles/{raffle_id}", response_model=RaffleDetailResponse, dependencies=[Depends(require_admin)])
+def admin_update_raffle(raffle_id: int, payload: RaffleUpdate):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        require_raffle_draft(raffle)
+        validate_raffle_payload(payload.title, payload.prize)
+        updates = payload.model_dump(exclude_unset=True)
+        if "title" in updates and updates["title"] is not None:
+            updates["title"] = updates["title"].strip()
+        if "prize" in updates and updates["prize"] is not None:
+            updates["prize"] = updates["prize"].strip()
+        if "notes" in updates and updates["notes"]:
+            updates["notes"] = updates["notes"].strip()
+        for field, value in updates.items():
+            setattr(raffle, field, value)
+        db.commit()
+        db.refresh(raffle)
+        return serialize_raffle_detail(db, raffle)
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.delete("/admin/raffles/{raffle_id}", response_model=RaffleResponse, dependencies=[Depends(require_admin)])
+def admin_delete_raffle(raffle_id: int):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        result = serialize_raffle(db, raffle)
+        db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle.id).delete(synchronize_session=False)
+        db.delete(raffle)
+        db.commit()
+        return result
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/raffles/{raffle_id}/entries/bulk", response_model=RaffleBulkResponse, dependencies=[Depends(require_admin)])
+def admin_add_raffle_entries_bulk(raffle_id: int, payload: RaffleBulkCreate):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        require_raffle_draft(raffle)
+        existing_handles = {
+            handle for (handle,) in db.query(RaffleEntryDB.handle).filter(RaffleEntryDB.raffle_id == raffle_id).all()
+        }
+        added = 0
+        duplicates = 0
+        invalid_lines: List[str] = []
+        seen_in_text = set()
+        segments = re.split(r"[\n,;]+", payload.text or "")
+        for segment in segments:
+            raw_line = segment.strip()
+            if not raw_line:
+                continue
+            normalized = normalize_raffle_handle(raw_line)
+            if normalized is None:
+                invalid_lines.append(raw_line)
+                continue
+            if normalized in existing_handles or normalized in seen_in_text:
+                duplicates += 1
+                continue
+            seen_in_text.add(normalized)
+            db.add(RaffleEntryDB(raffle_id=raffle_id, handle=normalized))
+            added += 1
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Algunos usuarios ya estaban en la lista. Inténtalo de nuevo.")
+        return RaffleBulkResponse(
+            added=added,
+            added_count=added,
+            duplicates=duplicates,
+            duplicates_count=duplicates,
+            invalid_lines=invalid_lines,
+            invalid=invalid_lines,
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/raffles/{raffle_id}/entries", response_model=RaffleEntryResponse, dependencies=[Depends(require_admin)])
+def admin_add_raffle_entry(raffle_id: int, payload: RaffleEntryCreate):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        require_raffle_draft(raffle)
+        normalized = normalize_raffle_handle(payload.handle)
+        if normalized is None:
+            raise HTTPException(status_code=422, detail="Usuario de Instagram no válido. Usa solo letras, números, punto o guion bajo (máximo 30 caracteres).")
+        existing = db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle_id, RaffleEntryDB.handle == normalized).first()
+        if existing:
+            return serialize_raffle_entry(existing, is_duplicate=True)
+        entry = RaffleEntryDB(raffle_id=raffle_id, handle=normalized)
+        db.add(entry)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing = db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle_id, RaffleEntryDB.handle == normalized).first()
+            if existing:
+                return serialize_raffle_entry(existing, is_duplicate=True)
+            raise HTTPException(status_code=409, detail="Este usuario ya está en la lista")
+        db.refresh(entry)
+        return serialize_raffle_entry(entry)
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.delete("/admin/raffles/{raffle_id}/entries/{entry_id}", dependencies=[Depends(require_admin)])
+def admin_delete_raffle_entry(raffle_id: int, entry_id: int):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        require_raffle_draft(raffle)
+        entry = db.query(RaffleEntryDB).filter(RaffleEntryDB.id == entry_id, RaffleEntryDB.raffle_id == raffle_id).first()
+        if not entry:
+            raise HTTPException(status_code=404, detail="Participante no encontrado")
+        result = serialize_raffle_entry(entry)
+        db.delete(entry)
+        db.commit()
+        return result
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/raffles/{raffle_id}/draw", response_model=RaffleDetailResponse, dependencies=[Depends(require_admin)])
+def admin_draw_raffle(raffle_id: int):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        if raffle.status == "sorteado":
+            raise HTTPException(status_code=409, detail="Este sorteo ya fue sorteado")
+        participants_count = db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle_id).count()
+        if participants_count < raffle.winners_count:
+            raise HTTPException(
+                status_code=422,
+                detail=f"No hay participantes suficientes: se necesitan al menos {raffle.winners_count} ganadores y hay {participants_count} participantes.",
+            )
+        drawn_at_cr = datetime.now(CR_TIMEZONE).replace(tzinfo=None)
+        claimed = (
+            db.query(RaffleDB)
+            .filter(RaffleDB.id == raffle_id, RaffleDB.status == "borrador")
+            .update({"status": "sorteado", "drawn_at": drawn_at_cr}, synchronize_session=False)
+        )
+        if claimed != 1:
+            db.rollback()
+            current = db.query(RaffleDB).filter(RaffleDB.id == raffle_id).first()
+            if not current:
+                raise HTTPException(status_code=404, detail="Sorteo no encontrado")
+            raise HTTPException(status_code=409, detail="Este sorteo ya fue sorteado")
+        db.flush()
+        entries = db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle_id).all()
+        total_to_draw = min(len(entries), raffle.winners_count + raffle.substitutes_count)
+        if total_to_draw < raffle.winners_count:
+            db.rollback()
+            raise HTTPException(
+                status_code=422,
+                detail=f"No hay participantes suficientes: se necesitan al menos {raffle.winners_count} ganadores y hay {len(entries)} participantes.",
+            )
+        sampled = secrets.SystemRandom().sample(entries, total_to_draw)
+        for index, entry in enumerate(sampled):
+            if index < raffle.winners_count:
+                entry.result = "ganador"
+                entry.position = index + 1
+            else:
+                entry.result = "suplente"
+                entry.position = index - raffle.winners_count + 1
+        db.commit()
+        drawn = db.query(RaffleDB).filter(RaffleDB.id == raffle_id).first()
+        return serialize_raffle_detail(db, drawn)
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/raffles/{raffle_id}/redraw", response_model=RaffleDetailResponse, dependencies=[Depends(require_admin)])
+def admin_redraw_raffle(raffle_id: int):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        if raffle.status == "borrador":
+            return serialize_raffle_detail(db, raffle)
+        updated = (
+            db.query(RaffleDB)
+            .filter(RaffleDB.id == raffle_id, RaffleDB.status == "sorteado")
+            .update({"status": "borrador", "drawn_at": None}, synchronize_session=False)
+        )
+        if updated != 1:
+            db.rollback()
+            current = get_raffle_or_404(db, raffle_id)
+            return serialize_raffle_detail(db, current)
+        db.query(RaffleEntryDB).filter(RaffleEntryDB.raffle_id == raffle_id).update(
+            {"result": None, "position": None}, synchronize_session=False
+        )
+        db.commit()
+        reset_raffle = db.query(RaffleDB).filter(RaffleDB.id == raffle_id).first()
+        return serialize_raffle_detail(db, reset_raffle)
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.post("/admin/raffles/{raffle_id}/entries/{entry_id}/discard", response_model=RaffleDetailResponse, dependencies=[Depends(require_admin)])
+def admin_discard_raffle_winner(raffle_id: int, entry_id: int):
+    db = SessionLocal()
+    try:
+        raffle = get_raffle_or_404(db, raffle_id)
+        entry = db.query(RaffleEntryDB).filter(RaffleEntryDB.id == entry_id, RaffleEntryDB.raffle_id == raffle_id).first()
+        if not entry:
+            raise HTTPException(status_code=404, detail="Participante no encontrado")
+        if entry.result != "ganador":
+            raise HTTPException(status_code=409, detail="Solo se puede descartar a un ganador de este sorteo")
+        substitutes = (
+            db.query(RaffleEntryDB)
+            .filter(RaffleEntryDB.raffle_id == raffle_id, RaffleEntryDB.result == "suplente")
+            .order_by(RaffleEntryDB.position.asc(), RaffleEntryDB.id.asc())
+            .all()
+        )
+        if not substitutes:
+            raise HTTPException(status_code=409, detail="No quedan suplentes para reemplazar a este ganador")
+        discarded_position = entry.position
+        updated = (
+            db.query(RaffleEntryDB)
+            .filter(RaffleEntryDB.id == entry_id, RaffleEntryDB.raffle_id == raffle_id, RaffleEntryDB.result == "ganador")
+            .update({"result": "descartado", "position": None}, synchronize_session=False)
+        )
+        if updated != 1:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Este participante ya no es ganador")
+        db.flush()
+        promoted = substitutes[0]
+        promoted.result = "ganador"
+        promoted.position = discarded_position
+        for index, substitute in enumerate(substitutes[1:], start=1):
+            substitute.position = index
+        db.commit()
+        drawn = db.query(RaffleDB).filter(RaffleDB.id == raffle_id).first()
+        return serialize_raffle_detail(db, drawn)
+    except HTTPException:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":

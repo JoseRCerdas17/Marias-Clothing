@@ -38,7 +38,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
       className="fixed inset-0 z-[100] flex items-end md:items-center justify-center p-0 md:p-4"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm animate-fade-in" />
+      <div className="absolute inset-0 bg-ink/80 backdrop-blur-sm animate-fade-in" />
 
       <div
         className="relative bg-carbon-canvas w-full md:max-w-[900px] md:max-h-[90vh] md:rounded-[24px] overflow-hidden animate-slide-up rounded-t-3xl md:rounded-b-3xl max-h-[85vh] overflow-auto"
@@ -72,16 +72,16 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
           <ImageCarousel
             images={product.images}
             alt={product.name}
-            className="aspect-[3/4] bg-white/5 md:aspect-auto md:min-h-[400px]"
+            className="aspect-[3/4] bg-line/5 md:aspect-auto md:min-h-[400px]"
             imageClassName="object-cover md:rounded-tl-[24px] md:rounded-bl-[24px]"
           >
             {(product.is_sold || product.is_reserved) && (
-              <span className="absolute top-4 left-4 rounded-full bg-black/80 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
+              <span className={`absolute top-4 left-4 rounded-full ${product.is_reserved ? "bg-apartado" : "bg-ink"} px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-cream backdrop-blur-sm`}>
                 {product.is_reserved ? "Apartado" : "Vendido"}
               </span>
             )}
             {product.availability_note && (
-              <span className="absolute top-4 right-4 rounded-full bg-white/85 px-4 py-2 text-[11px] font-medium tracking-[-0.02em] text-black backdrop-blur-sm">
+              <span className="absolute top-4 right-4 rounded-full bg-surface/85 px-4 py-2 text-[11px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                 {product.availability_note}
               </span>
             )}
@@ -90,7 +90,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
           <div className="p-6 md:p-10 flex flex-col">
             {product.category_name && (
               <p
-                className="text-[12px] md:text-[13px] tracking-[0.15em] uppercase text-gold-accent mb-2 md:mb-3"
+                className="text-[12px] md:text-[13px] tracking-[0.15em] uppercase text-accent-dark mb-2 md:mb-3"
                 style={{ fontFamily: "var(--font-dm-sans)" }}
               >
                 {product.category_name}
@@ -98,27 +98,27 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
             )}
 
             <h2
-              className="text-[26px] md:text-[32px] lg:text-[36px] tracking-[-0.02em] text-white mb-3 md:mb-4"
+              className="text-[26px] md:text-[32px] lg:text-[36px] tracking-[-0.02em] text-ink mb-3 md:mb-4"
               style={{ fontFamily: "var(--font-cormorant)", fontWeight: 400 }}
             >
               {product.name}
             </h2>
 
             <p
-              className="text-[20px] md:text-[24px] tracking-[-0.30px] text-gold-accent mb-4 md:mb-6"
+              className="text-[20px] md:text-[24px] tracking-[-0.30px] text-accent-dark mb-4 md:mb-6"
               style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 600 }}
             >
               {formatPrice(product.price)}
             </p>
 
             {(product.is_sold || product.is_reserved) && (
-              <p className="mb-4 inline-flex w-fit rounded-full border border-gold-accent/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-gold-accent">
+              <p className={`mb-4 inline-flex w-fit rounded-full ${product.is_reserved ? "bg-apartado" : "bg-ink"} px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-cream`}>
                 {product.is_reserved ? "Apartado · No disponible por ahora" : "Vendido"}
               </p>
             )}
 
             {product.availability_note && (
-              <p className="mb-4 inline-flex w-fit rounded-full border border-white/20 px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
+              <p className="mb-4 inline-flex w-fit rounded-full border border-line px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
                 {product.availability_note}
               </p>
             )}
@@ -144,7 +144,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
                   {product.sizes.map((size) => (
                     <button
                       key={size}
-                      className="min-w-[44px] min-h-[44px] px-4 py-2 rounded-full border border-white/20 text-[13px] text-bone-white hover:border-gold-accent hover:text-gold-accent transition-colors duration-300 active:scale-95"
+                      className="min-w-[44px] min-h-[44px] px-4 py-2 rounded-full border border-line text-[13px] text-bone-white hover:border-accent-dark hover:text-accent-dark transition-colors duration-300 active:scale-95"
                       style={{ fontFamily: "var(--font-dm-sans)" }}
                     >
                       {size}
@@ -157,14 +157,14 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
             <div className="mt-auto pt-4 flex flex-col gap-3">
               <Link
                 href={`/products/${product.slug}`}
-                className="w-full py-4 rounded-full bg-white text-black text-center text-[14px] md:text-[15px] tracking-[-0.30px] hover:bg-gold-accent hover:text-white transition-all duration-300 active:scale-[0.98]"
+                className="w-full py-4 rounded-full bg-accent text-ink text-center text-[14px] md:text-[15px] tracking-[-0.30px] hover:bg-gold-accent hover:text-ink transition-all duration-300 active:scale-[0.98]"
                 style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
               >
                 Ver todos los detalles
               </Link>
               {product.is_sold || product.is_reserved ? (
                 <span
-                  className="flex w-full cursor-not-allowed items-center justify-center rounded-full border border-white/10 py-4 text-[14px] tracking-[-0.30px] text-iron-gray md:text-[15px]"
+                  className="flex w-full cursor-not-allowed items-center justify-center rounded-full border border-line py-4 text-[14px] tracking-[-0.30px] text-iron-gray md:text-[15px]"
                   style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
                 >
                   {product.is_reserved ? "Apartado · No disponible por ahora" : "Vendido"}
@@ -174,7 +174,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
                   href={buildWhatsAppLink(product)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-4 rounded-full border border-white/20 text-bone-white text-[14px] md:text-[15px] tracking-[-0.30px] hover:border-gold-accent hover:text-gold-accent transition-all duration-300 flex items-center justify-center gap-2 active:scale-[0.98]"
+                  className="w-full py-4 rounded-full border border-line text-bone-white text-[14px] md:text-[15px] tracking-[-0.30px] hover:border-accent-dark hover:text-accent-dark transition-all duration-300 flex items-center justify-center gap-2 active:scale-[0.98]"
                   style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

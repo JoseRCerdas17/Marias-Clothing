@@ -39,13 +39,13 @@ function SectionTitle({ label, title, light = false }: { label: string; title: s
   return (
     <div className="text-center space-y-[12px] mb-[80px]">
       <p
-        className={`text-[21px] tracking-[-0.61px] ${light ? "text-iron-gray" : "text-ash-veil"}`}
+        className={`text-[21px] tracking-[-0.61px] ${light ? "text-iron-gray" : "text-smoke"}`}
         style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 400, lineHeight: 1.15 }}
       >
         {label}
       </p>
       <h2
-        className={`text-[53px] tracking-[-3.18px] ${light ? "text-black" : "text-white"}`}
+        className={`text-[53px] tracking-[-3.18px] ${light ? "text-ink" : "text-ink"}`}
         style={{ fontFamily: "var(--font-cormorant)", fontWeight: 300, lineHeight: 0.8 }}
       >
         {title}
@@ -88,7 +88,7 @@ function MagneticButton({ children, href, className = "" }: { children: React.Re
       href={href}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`inline-block bg-white text-black text-[15px] tracking-[-0.30px] px-[32px] py-[16px] rounded-[9999px] hover:bg-gold-accent hover:text-white transition-all duration-300 ${className}`}
+      className={`inline-block bg-accent text-ink text-[15px] tracking-[-0.30px] px-[32px] py-[16px] rounded-[9999px] hover:bg-gold-accent hover:text-ink transition-all duration-300 ${className}`}
       style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 500 }}
     >
       {children}
@@ -142,15 +142,15 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
       >
         {heroProduct && (
           <div className="relative w-[65%] h-[75%] z-10 animate-float">
-            <div className="absolute inset-0 bg-gradient-to-br from-gold-accent/20 to-transparent rounded-full blur-3xl opacity-30" />
+            <div className="absolute inset-0 bg-gradient-to-br from-accent-dark/20 to-transparent rounded-full blur-3xl opacity-30" />
             <ProductImage
                src={detailImageUrl(heroProduct.images[0])}
                fallbackSrc={heroProduct.images[0] || null}
                alt={heroProduct.name}
                loading="eager"
-                 className={`object-contain drop-shadow-[0_10px_40px_rgba(201,169,98,0.2)] ${heroProduct.is_sold || heroProduct.is_reserved ? "grayscale opacity-65" : ""}`}
+                 className={`object-contain drop-shadow-[0_10px_40px_rgba(168,50,111,0.2)] ${heroProduct.is_sold || heroProduct.is_reserved ? "grayscale opacity-65" : ""}`}
              />
-             {(heroProduct.is_sold || heroProduct.is_reserved) && <span className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/85 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-white">{heroProduct.is_reserved ? "Apartado" : "Vendido"}</span>}
+             {(heroProduct.is_sold || heroProduct.is_reserved) && <span className={`absolute left-1/2 top-4 -translate-x-1/2 rounded-full ${heroProduct.is_reserved ? "bg-apartado" : "bg-ink"} px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-cream`}>{heroProduct.is_reserved ? "Apartado" : "Vendido"}</span>}
           </div>
         )}
 
@@ -180,10 +180,10 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
       </div>
 
        <div className="mt-[47px] text-center relative z-10">
-         {!hasAvailableProducts && <p className="mx-auto mb-4 max-w-[360px] text-[15px] leading-relaxed text-gold-accent">Nuestras prendas vuelan. Muy pronto llegan nuevas.</p>}
+         {!hasAvailableProducts && <p className="mx-auto mb-4 max-w-[360px] text-[15px] leading-relaxed text-accent-dark">Nuestras prendas vuelan. Muy pronto llegan nuevas.</p>}
         <AnimatedSection delay={100}>
           <p
-            className="text-[21px] tracking-[-0.61px] text-ash-veil"
+            className="text-[21px] tracking-[-0.61px] text-smoke"
             style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 400, lineHeight: 1.15 }}
           >
             Maria&apos;s Clothing
@@ -191,7 +191,7 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
         </AnimatedSection>
         <AnimatedSection delay={250}>
           <h1
-            className="text-[47px] md:text-[72px] tracking-[-2.35px] md:tracking-[-4px] text-white mt-[12px]"
+            className="text-[47px] md:text-[72px] tracking-[-2.35px] md:tracking-[-4px] text-ink mt-[12px]"
             style={{ fontFamily: "var(--font-cormorant)", fontWeight: 300, lineHeight: 1 }}
           >
              Nueva colección
@@ -201,7 +201,7 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
 
        <AnimatedSection delay={400} className="mt-[41px] flex flex-wrap justify-center gap-3">
          <MagneticButton href="/products">Ver colección</MagneticButton>
-         <a href={heroProduct ? buildWhatsAppLink(heroProduct, siteOrigin) : buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[15px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black">Consultar por WhatsApp</a>
+         <a href={heroProduct ? buildWhatsAppLink(heroProduct, siteOrigin) : buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-full border border-accent-dark/50 px-6 py-3 text-[15px] text-accent-dark transition-colors hover:bg-gold-accent hover:text-ink">Consultar por WhatsApp</a>
       </AnimatedSection>
 
       <AnimatedSection delay={550}>
@@ -212,7 +212,7 @@ function ProductHero({ products, hasAvailableProducts, siteOrigin }: { products:
             {storeInfo.freeDelivery}
          </p>
        </AnimatedSection>
-        {!hasAvailableProducts && <div className="mt-5 flex flex-wrap justify-center gap-3 text-[13px]"><Link href="/proximamente" className="rounded-full border border-gold-accent/50 px-4 py-3 text-gold-accent">Ver próximos ingresos</Link><a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Escribir por WhatsApp</a><a href={storeInfo.instagramUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-3 text-white">Ver Instagram</a></div>}
+        {!hasAvailableProducts && <div className="mt-5 flex flex-wrap justify-center gap-3 text-[13px]"><Link href="/proximamente" className="rounded-full border border-accent-dark/50 px-4 py-3 text-accent-dark">Ver próximos ingresos</Link><a href={buildWhatsAppContactLink()} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-4 py-3 text-ink">Escribir por WhatsApp</a><a href={storeInfo.instagramUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-4 py-3 text-ink">Ver Instagram</a></div>}
 
       <div className="absolute bottom-0 left-0 right-0 h-[200px] bg-gradient-to-t from-carbon-canvas to-transparent pointer-events-none" />
     </section>
@@ -253,7 +253,7 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                 `}
               >
                 <div className="glass-light rounded-[20px] p-[20px] md:p-[26px] transition-all duration-500 group-hover:-translate-y-2 group-hover:shadow-[0_20px_60px_rgba(0,0,0,0.15)]">
-                  <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-white/50">
+                  <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-line">
                     <ProductImage
                       src={cardImageUrl(displayImage)}
                       fallbackSrc={displayImage || null}
@@ -263,12 +263,12 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                         className={`object-cover transition-transform duration-700 group-hover:scale-110 ${product.is_sold || product.is_reserved ? "grayscale opacity-65" : ""}`}
                     />
                     {(product.is_sold || product.is_reserved) && (
-                      <span className="absolute top-4 left-4 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
+                      <span className={`absolute top-4 left-4 rounded-full ${product.is_reserved ? "bg-apartado" : "bg-ink"} px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-cream backdrop-blur-sm`}>
                           {product.is_reserved ? "Apartado" : "Vendido"}
                       </span>
                     )}
                     {product.availability_note && (
-                      <span className="absolute top-4 right-4 rounded-full bg-white/85 px-3 py-1 text-[10px] font-medium tracking-[-0.02em] text-black backdrop-blur-sm">
+                      <span className="absolute top-4 right-4 rounded-full bg-surface/85 px-3 py-1 text-[10px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                         {product.availability_note}
                       </span>
                     )}
@@ -280,7 +280,7 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                           e.preventDefault();
                           onQuickView?.(product);
                         }}
-                        className="flex-1 py-2 rounded-full bg-black/80 backdrop-blur-sm text-white text-[12px] tracking-wide hover:bg-gold-accent transition-colors"
+                        className="flex-1 py-2 rounded-full bg-ink/80 backdrop-blur-sm text-cream text-[12px] tracking-wide hover:bg-gold-accent hover:text-ink transition-colors"
                         style={{ fontFamily: "var(--font-dm-sans)" }}
                       >
                          Vista rápida
@@ -298,28 +298,28 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                       </p>
                     )}
                     <h3
-                      className="text-[16px] tracking-[-0.02em] text-black"
+                      className="text-[16px] tracking-[-0.02em] text-ink"
                       style={{ fontFamily: "var(--font-cormorant)", fontWeight: 500 }}
                     >
                       {product.name}
                     </h3>
                     <p
-                      className="text-[15px] tracking-[-0.30px] text-black"
+                      className="text-[15px] tracking-[-0.30px] text-ink"
                       style={{ fontFamily: "var(--font-dm-sans)", fontWeight: 600 }}
                     >
                       {formatPrice(product.price)}
                     </p>
                     <div className="min-h-[42px] pt-1">
                       {product.sizes.length > 0 && <div className="flex flex-wrap gap-1.5">{product.sizes.slice(0, 3).map((size) => <span key={size} className="rounded-full border border-black/15 px-2 py-1 text-[10px] text-iron-gray">{size}</span>)}{product.sizes.length > 3 && <span className="rounded-full border border-black/15 px-2 py-1 text-[10px] text-iron-gray">+{product.sizes.length - 3}</span>}</div>}
-                       {!product.is_sold && !product.is_reserved && <p className="mt-1 text-[11px] text-gold-accent">Pieza única</p>}
+                       {!product.is_sold && !product.is_reserved && <p className="mt-1 text-[11px] text-accent-dark">Pieza única</p>}
                     </div>
-                     {(product.is_reserved || !product.is_sold) && <a href={buildWhatsAppLink(product, siteOrigin)} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-gold-accent/50 py-2 text-center text-[12px] text-black transition-colors hover:bg-gold-accent"><span aria-hidden="true">◌</span>{product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>}
+                     {(product.is_reserved || !product.is_sold) && <a href={buildWhatsAppLink(product, siteOrigin)} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent-dark/50 py-2 text-center text-[12px] text-ink transition-colors hover:bg-gold-accent"><span aria-hidden="true">◌</span>{product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>}
                   </div>
 
                   <div className="absolute bottom-[20px] right-[20px] opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
                     <Link
                       href={`/products/${product.slug}`}
-                      className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center hover:bg-gold-accent transition-colors"
+                      className="w-10 h-10 rounded-full bg-ink text-cream flex items-center justify-center hover:bg-gold-accent hover:text-ink transition-colors"
                     >
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M5 12h14M12 5l7 7-7 7" />
@@ -333,7 +333,7 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
         </div>
 
         <AnimatedSection delay={500} className="mt-[60px] text-center">
-           <MagneticButton href="/products" className="bg-black text-white hover:bg-gold-accent">Ver catálogo</MagneticButton>
+           <MagneticButton href="/products" className="bg-ink text-cream hover:bg-gold-accent hover:text-ink">Ver catálogo</MagneticButton>
         </AnimatedSection>
       </div>
     </section>
@@ -354,14 +354,14 @@ function UpcomingTeaser({ products }: { products: UpcomingProduct[] }) {
         <div className="grid grid-cols-1 gap-[18px] md:grid-cols-3">
           {products.map((product, index) => (
             <AnimatedSection key={product.id} delay={index * 100}>
-              <article className="group rounded-[20px] border border-white/10 bg-white/[0.03] p-[20px] transition-all duration-500 hover:-translate-y-2 hover:border-white/20 hover:shadow-[0_20px_60px_rgba(0,0,0,0.25)]">
+              <article className="group rounded-[20px] border border-line bg-surface/70 p-[20px] transition-all duration-500 hover:-translate-y-2 hover:border-line hover:shadow-[0_20px_60px_rgba(0,0,0,0.25)]">
                 <ImageCarousel
                   images={product.images}
                   alt={product.name}
-                  className="mb-[18px] aspect-[3/4] rounded-[12px] bg-ash-veil/10"
+                  className="mb-[18px] aspect-[3/4] rounded-[12px] bg-line/60"
                   imageClassName="object-cover transition-transform duration-700 group-hover:scale-110"
                 >
-                  <span className="absolute left-4 top-4 rounded-full bg-gold-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-black">
+                  <span className="absolute left-4 top-4 rounded-full bg-gold-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-ink">
                     Próximamente
                   </span>
                 </ImageCarousel>
@@ -370,10 +370,10 @@ function UpcomingTeaser({ products }: { products: UpcomingProduct[] }) {
                   <p className="text-[13px] tracking-[-0.26px] text-iron-gray">
                     {product.category_name || "Nueva pieza"}
                   </p>
-                  <h3 className="text-[18px] tracking-[-0.02em] text-white" style={{ fontFamily: "var(--font-cormorant)", fontWeight: 500 }}>
+                  <h3 className="text-[18px] tracking-[-0.02em] text-ink" style={{ fontFamily: "var(--font-cormorant)", fontWeight: 500 }}>
                     {product.name}
                   </h3>
-                  <p className="text-[14px] tracking-[-0.30px] text-gold-accent">
+                  <p className="text-[14px] tracking-[-0.30px] text-accent-dark">
                     {formatArrivalMonth(product.expected_arrival_date)}
                   </p>
                 </div>
@@ -392,7 +392,7 @@ function UpcomingTeaser({ products }: { products: UpcomingProduct[] }) {
 
 function Footer() {
   return (
-    <footer className="bg-carbon-canvas border-t border-white/5 py-[60px] px-6 relative">
+    <footer className="bg-carbon-canvas border-t border-line py-[60px] px-6 relative">
       <div className="absolute inset-0 gradient-mesh opacity-30" />
       <div className="max-w-[1200px] mx-auto text-center relative z-10">
         <AnimatedSection>
@@ -426,7 +426,7 @@ interface HomeClientProps {
 
 function CategoryChips({ categories }: { categories: Category[] }) {
   if (categories.length === 0) return null;
-  return <section className="bg-carbon-canvas px-6 py-8"><div className="mx-auto flex max-w-[1200px] flex-wrap justify-center gap-2"><p className="sr-only">Categorías</p>{categories.map((category) => <Link key={category.id} href={`/categories/${category.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-4 py-3 text-[12px] text-white transition-colors hover:border-gold-accent hover:text-gold-accent">{category.name}</Link>)}</div></section>;
+  return <section className="bg-carbon-canvas px-6 py-8"><div className="mx-auto flex max-w-[1200px] flex-wrap justify-center gap-2"><p className="sr-only">Categorías</p>{categories.map((category) => <Link key={category.id} href={`/categories/${category.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 py-3 text-[12px] text-ink transition-colors hover:border-accent-dark hover:text-accent-dark">{category.name}</Link>)}</div></section>;
 }
 
 export default function HomeClient({ products, upcomingProducts, hasAvailableProducts, categories, siteOrigin }: HomeClientProps) {

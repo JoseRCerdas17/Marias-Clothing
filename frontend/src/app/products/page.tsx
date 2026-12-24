@@ -24,13 +24,13 @@ function SectionTitle({ label, title }: { label: string; title: string }) {
   return (
     <div className="text-center space-y-[12px] mb-[80px]">
       <p
-        className="text-[21px] tracking-[-0.61px] text-ash-veil"
+        className="text-[21px] tracking-[-0.61px] text-smoke"
         style={{ fontWeight: 400, lineHeight: 1.15 }}
       >
         {label}
       </p>
       <h2
-        className="text-[53px] tracking-[-3.18px] text-white"
+        className="text-[53px] tracking-[-3.18px] text-ink"
         style={{ fontWeight: 450, lineHeight: 0.8 }}
       >
         {title}

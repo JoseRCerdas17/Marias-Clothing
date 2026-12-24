@@ -59,7 +59,7 @@ export default function BottomNav() {
       className={`
         fixed bottom-0 left-0 right-0 z-50
         md:hidden
-        glass border-t border-white/10
+        glass border-t border-line
         transition-transform duration-300 ease-out
         ${isVisible ? "translate-y-0" : "translate-y-full"}
       `}
@@ -77,7 +77,7 @@ export default function BottomNav() {
               transition-all duration-200
               active:scale-95
               ${isActive(item.href)
-                ? "text-gold-accent bg-gold-accent/10"
+                ? "text-accent-dark bg-gold-accent/10"
                 : "text-iron-gray hover:text-bone-white"
               }
             `}

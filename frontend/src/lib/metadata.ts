@@ -5,7 +5,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export const siteUrl = new URL(SITE_URL);
-export const defaultOgImage = new URL("/icon.svg", siteUrl).toString();
+export const defaultOgImage = new URL("/og-default.jpg", siteUrl).toString();
 
 function isCloudinaryUploadUrl(value: string) {
   try {

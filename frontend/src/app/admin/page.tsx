@@ -7,6 +7,7 @@ import { formatAdminDate, formatPrice } from "@/lib/format";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminSection } from "@/components/admin/AdminNavigation";
 import FinanceScreen from "@/components/admin/FinanceScreen";
+import RafflesScreen from "@/components/admin/RafflesScreen";
 import InventoryScreen, { AdminProduct as InventoryProduct } from "@/components/admin/InventoryScreen";
 import ProductImagesField, { ProductImagesFieldHandle } from "@/components/admin/ProductImagesField";
 
@@ -614,27 +615,27 @@ export default function AdminPage() {
       <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-gold-accent/10 blur-[140px]" />
 
       {showWelcome && !authLoading && token && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 px-5 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-[560px] overflow-hidden rounded-[32px] border border-white/10 bg-carbon-canvas/95 px-8 py-10 text-center shadow-[0_30px_120px_rgba(0,0,0,0.65)] animate-scale-in md:px-12 md:py-14">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/70 px-5 backdrop-blur-md animate-fade-in">
+          <div className="relative w-full max-w-[560px] overflow-hidden rounded-[32px] border border-line bg-carbon-canvas/95 px-8 py-10 text-center shadow-[0_30px_120px_rgba(0,0,0,0.65)] animate-scale-in md:px-12 md:py-14">
             <button
-              className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-smoke transition-all duration-300 hover:border-gold-accent/60 hover:text-gold-accent"
+              className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full border border-line text-smoke transition-all duration-300 hover:border-accent-dark/60 hover:text-accent-dark"
               onClick={() => setShowWelcome(false)}
               aria-label="Close welcome message"
             >
               ×
             </button>
-            <div className="mx-auto mb-7 flex h-16 w-16 items-center justify-center rounded-full border border-gold-accent/30 bg-gold-accent/10 text-[28px] text-gold-accent">
+            <div className="mx-auto mb-7 flex h-16 w-16 items-center justify-center rounded-full border border-accent-dark/30 bg-gold-accent/10 text-[28px] text-accent-dark">
               ♥
             </div>
-            <p className="text-[13px] uppercase tracking-[0.28em] text-gold-accent">Bienvenida</p>
-            <h2 className="mt-4 text-[48px] tracking-[-2.35px] text-white md:text-[64px]" style={{ fontFamily: "var(--font-cormorant)", lineHeight: 0.9 }}>
+            <p className="text-[13px] uppercase tracking-[0.28em] text-accent-dark">Bienvenida</p>
+            <h2 className="mt-4 text-[48px] tracking-[-2.35px] text-ink md:text-[64px]" style={{ fontFamily: "var(--font-cormorant)", lineHeight: 0.9 }}>
               {welcomeMessage}
             </h2>
             <p className="mx-auto mt-5 max-w-[360px] text-[15px] leading-relaxed text-iron-gray">
               Tu panel está listo para cuidar cada pieza del catálogo con amor.
             </p>
             <button
-              className="mt-8 rounded-full bg-white px-8 py-4 text-[14px] font-medium text-black transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.25)] active:scale-[0.98]"
+              className="mt-8 rounded-full bg-accent px-8 py-4 text-[14px] font-medium text-ink transition-all duration-300 hover:bg-gold-accent hover:text-ink hover:shadow-[0_12px_40px_rgba(168,50,111,0.25)] active:scale-[0.98]"
               onClick={() => setShowWelcome(false)}
             >
               Continuar
@@ -647,7 +648,7 @@ export default function AdminPage() {
         <header className="glass rounded-[30px] px-6 py-7 md:px-8 md:py-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-[12px] uppercase tracking-[0.28em] text-gold-accent">Maria&apos;s Clothing Admin</p>
+            <p className="text-[12px] uppercase tracking-[0.28em] text-accent-dark">Maria&apos;s Clothing Admin</p>
             <h1 className="mt-3 text-[44px] tracking-[-2.35px] md:text-[58px]" style={{ fontFamily: "var(--font-cormorant)", lineHeight: 0.92 }}>
               Product Management
             </h1>
@@ -657,7 +658,7 @@ export default function AdminPage() {
           </div>
 
           {token && (
-            <button className="rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={handleLogout}>
+            <button className="rounded-full border border-line px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark" onClick={handleLogout}>
               Cerrar sesión
             </button>
           )}
@@ -665,21 +666,21 @@ export default function AdminPage() {
 
           {token && (
             <div className="mt-8 grid gap-3 md:grid-cols-4">
-              <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
+              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Total</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-white">{products.length}</p>
+                <p className="mt-2 text-[28px] tracking-[-0.78px] text-ink">{products.length}</p>
               </div>
-              <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
+              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Activos</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-white">{activeProducts}</p>
+                <p className="mt-2 text-[28px] tracking-[-0.78px] text-ink">{activeProducts}</p>
               </div>
-              <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
+              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Vendidos</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-gold-accent">{soldProducts}</p>
+                <p className="mt-2 text-[28px] tracking-[-0.78px] text-accent-dark">{soldProducts}</p>
               </div>
-              <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-5">
+              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
                 <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Próximamente</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-gold-accent">{publishedUpcomingProducts}</p>
+                <p className="mt-2 text-[28px] tracking-[-0.78px] text-accent-dark">{publishedUpcomingProducts}</p>
               </div>
             </div>
           )}
@@ -701,7 +702,7 @@ export default function AdminPage() {
                 onChange={(event) => setTokenInput(event.target.value)}
                 placeholder="Token administrativo"
               />
-              <button className="rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98]">
+              <button className="rounded-full bg-accent px-7 py-3.5 text-[14px] font-medium text-ink transition-all duration-300 hover:bg-gold-accent hover:text-ink hover:shadow-[0_12px_40px_rgba(168,50,111,0.2)] active:scale-[0.98]">
               Entrar al panel
               </button>
             </form>
@@ -709,7 +710,7 @@ export default function AdminPage() {
         ) : (
           <>
             {feedback && (
-              <div className={`rounded-[18px] border px-5 py-4 text-[14px] shadow-[0_18px_50px_rgba(0,0,0,0.18)] ${feedback.type === "success" ? "border-gold-accent/50 bg-gold-accent/5 text-gold-accent" : "border-red-400/50 bg-red-400/5 text-red-300"}`}>
+              <div className={`rounded-[18px] border px-5 py-4 text-[14px] shadow-[0_18px_50px_rgba(0,0,0,0.18)] ${feedback.type === "success" ? "border-accent-dark/50 bg-gold-accent/5 text-accent-dark" : "border-red-500/50 bg-red-400/5 text-red-700"}`}>
                 {feedback.message}
               </div>
             )}
@@ -719,7 +720,7 @@ export default function AdminPage() {
 
             <section className="glass rounded-[30px] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-8">
               <div className="flex flex-col gap-2">
-                 <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Crear</p>
+                 <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Crear</p>
                  <h2 className="text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Agregar producto</h2>
               </div>
               <form className="mt-7 grid gap-4 md:grid-cols-2" onSubmit={handleAddProduct}>
@@ -751,8 +752,8 @@ export default function AdminPage() {
                   ))}
                 </div>
 
-                 {createSaveError && <p role="alert" className="rounded-2xl border border-red-400/50 bg-red-400/10 px-4 py-3 text-[13px] leading-relaxed text-red-300 md:col-span-2">{createSaveError}</p>}
-                 <button disabled={savingProduct} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-12 w-full rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 md:static md:w-fit md:shadow-none md:col-span-2">
+                 {createSaveError && <p role="alert" className="rounded-2xl border border-red-500/50 bg-red-400/10 px-4 py-3 text-[13px] leading-relaxed text-red-700 md:col-span-2">{createSaveError}</p>}
+                 <button disabled={savingProduct} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-12 w-full rounded-full bg-accent px-7 py-3.5 text-[14px] font-medium text-ink shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent hover:text-ink hover:shadow-[0_12px_40px_rgba(168,50,111,0.2)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 md:static md:w-fit md:shadow-none md:col-span-2">
                     {savingProduct ? "Guardando..." : "Agregar producto"}
                 </button>
               </form>
@@ -761,26 +762,26 @@ export default function AdminPage() {
             <section className="space-y-4">
                <div className="flex items-center justify-between">
                 <div>
-                   <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Catálogo</p>
+                   <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Catálogo</p>
                    <h2 className="mt-1 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Productos</h2>
                 </div>
-                <button className="rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent disabled:opacity-50" onClick={() => loadProducts()} disabled={loading}>
+                <button className="rounded-full border border-line px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark disabled:opacity-50" onClick={() => loadProducts()} disabled={loading}>
                    {loading ? "Cargando..." : "Actualizar"}
                  </button>
                </div>
 
-               <div className="flex flex-col gap-3 rounded-2xl border border-gold-accent/25 bg-gold-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-                 <p className="text-[13px] text-gold-accent">{uncategorizedProducts.length} {uncategorizedProducts.length === 1 ? "producto sin categoría" : "productos sin categoría"}</p>
+               <div className="flex flex-col gap-3 rounded-2xl border border-accent-dark/25 bg-gold-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+                 <p className="text-[13px] text-accent-dark">{uncategorizedProducts.length} {uncategorizedProducts.length === 1 ? "producto sin categoría" : "productos sin categoría"}</p>
                  <div className="flex gap-2">
-                   <button type="button" className={`min-h-11 rounded-full px-4 text-[12px] ${categoryFilter === "all" ? "bg-white text-black" : "border border-white/15 text-smoke"}`} onClick={() => setCategoryFilter("all")}>Todos</button>
-                   <button type="button" className={`min-h-11 rounded-full px-4 text-[12px] ${categoryFilter === "uncategorized" ? "bg-gold-accent text-black" : "border border-white/15 text-smoke"}`} onClick={() => setCategoryFilter("uncategorized")}>Sin categoría</button>
+                   <button type="button" className={`min-h-11 rounded-full px-4 text-[12px] ${categoryFilter === "all" ? "bg-accent text-ink" : "border border-line text-smoke"}`} onClick={() => setCategoryFilter("all")}>Todos</button>
+                   <button type="button" className={`min-h-11 rounded-full px-4 text-[12px] ${categoryFilter === "uncategorized" ? "bg-gold-accent text-ink" : "border border-line text-smoke"}`} onClick={() => setCategoryFilter("uncategorized")}>Sin categoría</button>
                  </div>
                </div>
 
                <div className="grid gap-4">
                  {visibleAdminProducts.map((product) => (
-                  <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-white/18 hover:bg-white/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_active ? "opacity-50" : ""}`}>
-                    <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-white/5 md:h-[132px]">
+                  <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-line hover:bg-surface/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_active ? "opacity-50" : ""}`}>
+                    <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-line/5 md:h-[132px]">
                       <ProductImage
                         src={imageSrc(product.images[0]) || null}
                         alt={product.name}
@@ -789,21 +790,21 @@ export default function AdminPage() {
                     </div>
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-[20px] tracking-[-0.02em] text-white" style={{ fontFamily: "var(--font-cormorant)" }}>{product.name}</h3>
-                       {product.is_sold && <span className="rounded-full bg-gold-accent/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-gold-accent">Vendido</span>}
-                       {!product.is_active && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Retirado</span>}
+                        <h3 className="text-[20px] tracking-[-0.02em] text-ink" style={{ fontFamily: "var(--font-cormorant)" }}>{product.name}</h3>
+                       {product.is_sold && <span className="rounded-full bg-ink px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-cream">Vendido</span>}
+                       {!product.is_active && <span className="rounded-full bg-line/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Retirado</span>}
                       </div>
                        <p className="text-[14px] text-smoke">{product.category_id && canonicalCategoryIds.has(product.category_id) ? product.category_name : "Sin categoría"} · {formatPrice(product.price)}</p>
-                       {(!product.category_id || !canonicalCategoryIds.has(product.category_id)) && <p className="text-[12px] text-amber-300">Reasigna este producto a una categoría canónica.</p>}
+                       {(!product.category_id || !canonicalCategoryIds.has(product.category_id)) && <p className="text-[12px] text-amber-800">Reasigna este producto a una categoría canónica.</p>}
                        <div className="flex flex-wrap gap-2 pt-1">
                          {categories.map((category) => (
-                           <button key={category.id} type="button" className={`min-h-11 rounded-full border px-3 text-[11px] transition-colors disabled:opacity-50 ${product.category_id === category.id ? "border-gold-accent bg-gold-accent/15 text-gold-accent" : "border-white/15 text-smoke hover:border-gold-accent/50 hover:text-gold-accent"}`} onClick={() => void handleQuickCategory(product, category.id)} disabled={updatingCategory !== null}>
+                           <button key={category.id} type="button" className={`min-h-11 rounded-full border px-3 text-[11px] transition-colors disabled:opacity-50 ${product.category_id === category.id ? "border-accent-dark bg-gold-accent/15 text-accent-dark" : "border-line text-smoke hover:border-accent-dark/50 hover:text-accent-dark"}`} onClick={() => void handleQuickCategory(product, category.id)} disabled={updatingCategory !== null}>
                              {updatingCategory?.productId === product.id && updatingCategory.categoryId === category.id ? "Guardando..." : category.name}
                            </button>
                          ))}
                        </div>
                       <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
-                      {product.availability_note && <p className="text-[13px] text-gold-accent">{product.availability_note}</p>}
+                      {product.availability_note && <p className="text-[13px] text-accent-dark">{product.availability_note}</p>}
                        <ProductImagesField key={`${product.id}:${product.images.join("|")}`} ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
                     </div>
                     <div className="flex flex-col gap-2 md:min-w-[230px]">
@@ -815,18 +816,18 @@ export default function AdminPage() {
                           type="number"
                           min="1"
                         />
-                       <button className="rounded-full bg-white px-4 py-2 text-[13px] text-black transition-all duration-300 hover:bg-gold-accent hover:text-white" onClick={() => handlePriceUpdate(product)}>
+                       <button className="rounded-full bg-accent px-4 py-2 text-[13px] text-ink transition-all duration-300 hover:bg-gold-accent hover:text-ink" onClick={() => handlePriceUpdate(product)}>
                            Guardar
                         </button>
                       </div>
-                      <button className="rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={() => updateProduct(product.id, { is_sold: !product.is_sold }, product.is_sold ? "Product marked available" : "Product marked sold") }>
+                      <button className="rounded-full border border-line px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark" onClick={() => updateProduct(product.id, { is_sold: !product.is_sold }, product.is_sold ? "Product marked available" : "Product marked sold") }>
                          {product.is_sold ? "Marcar disponible" : "Marcar vendido"}
                       </button>
-                       <button type="button" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-11 rounded-full bg-white px-4 py-2 text-[13px] text-black shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent disabled:opacity-50 md:static md:shadow-none" onClick={() => void saveProductImages(product)} disabled={uploadingImage !== null}>
+                       <button type="button" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 min-h-11 rounded-full bg-accent px-4 py-2 text-[13px] text-ink shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 hover:bg-gold-accent disabled:opacity-50 md:static md:shadow-none" onClick={() => void saveProductImages(product)} disabled={uploadingImage !== null}>
                          {uploadingImage === `product-${product.id}` ? "Guardando imágenes..." : "Guardar imágenes"}
                        </button>
-                       {productImageErrors[product.id] && <p role="alert" className="rounded-xl border border-red-400/50 bg-red-400/10 px-3 py-2 text-[12px] leading-relaxed text-red-300">{productImageErrors[product.id]}</p>}
-                      <button className="rounded-full border border-red-400/30 px-4 py-2 text-[13px] text-red-300 transition-all duration-300 hover:border-red-300/70 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => handleDelete(product)} disabled={!product.is_active}>
+                       {productImageErrors[product.id] && <p role="alert" className="rounded-xl border border-red-500/50 bg-red-400/10 px-3 py-2 text-[12px] leading-relaxed text-red-700">{productImageErrors[product.id]}</p>}
+                      <button className="rounded-full border border-red-500/30 px-4 py-2 text-[13px] text-red-700 transition-all duration-300 hover:border-red-300/70 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-40" onClick={() => handleDelete(product)} disabled={!product.is_active}>
                          Eliminar
                       </button>
                     </div>
@@ -839,7 +840,7 @@ export default function AdminPage() {
               <>
                 <section className="glass rounded-[30px] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-8">
                   <div className="flex flex-col gap-2">
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Coming soon</p>
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Coming soon</p>
                     <h2 className="text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>
                       {editingUpcomingId ? "Edit upcoming item" : "Add upcoming item"}
                     </h2>
@@ -857,7 +858,7 @@ export default function AdminPage() {
                     <textarea className="admin-input min-h-[110px] md:col-span-2" value={upcomingForm.description} onChange={(event) => setUpcomingForm({ ...upcomingForm, description: event.target.value })} placeholder="Description" />
                     <div className="space-y-3 md:col-span-2">
                       <textarea className="admin-input min-h-[90px] w-full" value={upcomingForm.images} onChange={(event) => setUpcomingForm({ ...upcomingForm, images: event.target.value })} placeholder="Image URLs or /product-images/file.jpeg, one per line" />
-                      <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
+                      <label className="flex cursor-pointer items-center justify-center rounded-full border border-line px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark">
                         {uploadingImage === "upcoming" ? "Uploading images..." : "Upload one or more images from phone or PC"}
                         <input className="sr-only" type="file" accept="image/*" multiple onChange={handleUpcomingImageUpload} disabled={uploadingImage !== null} />
                       </label>
@@ -873,11 +874,11 @@ export default function AdminPage() {
                     </label>
 
                     <div className="flex flex-wrap gap-3 md:col-span-2">
-                      <button className="w-fit rounded-full bg-white px-7 py-3.5 text-[14px] font-medium text-black transition-all duration-300 hover:bg-gold-accent hover:text-white hover:shadow-[0_12px_40px_rgba(201,169,98,0.2)] active:scale-[0.98]">
+                      <button className="w-fit rounded-full bg-accent px-7 py-3.5 text-[14px] font-medium text-ink transition-all duration-300 hover:bg-gold-accent hover:text-ink hover:shadow-[0_12px_40px_rgba(168,50,111,0.2)] active:scale-[0.98]">
                         {editingUpcomingId ? "Save changes" : "Add upcoming item"}
                       </button>
                       {editingUpcomingId && (
-                        <button type="button" className="rounded-full border border-white/15 px-7 py-3.5 text-[14px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={cancelUpcomingEdit}>
+                        <button type="button" className="rounded-full border border-line px-7 py-3.5 text-[14px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark" onClick={cancelUpcomingEdit}>
                           Cancel edit
                         </button>
                       )}
@@ -888,10 +889,10 @@ export default function AdminPage() {
                 <section className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Upcoming arrivals</p>
+                      <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Upcoming arrivals</p>
                       <h2 className="mt-1 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Próximos ingresos</h2>
                     </div>
-                    <button className="rounded-full border border-white/15 px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent disabled:opacity-50" onClick={() => loadUpcomingProducts()} disabled={loading}>
+                    <button className="rounded-full border border-line px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark disabled:opacity-50" onClick={() => loadUpcomingProducts()} disabled={loading}>
                       {loading ? "Loading..." : "Refresh"}
                     </button>
                   </div>
@@ -903,8 +904,8 @@ export default function AdminPage() {
                       </div>
                     ) : (
                       upcomingProducts.map((product) => (
-                        <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-white/18 hover:bg-white/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_published ? "opacity-55" : ""}`}>
-                          <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-white/5 md:h-[132px]">
+                        <article key={product.id} className={`glass group grid gap-5 rounded-[24px] p-4 transition-all duration-300 hover:border-line hover:bg-surface/[0.045] hover:shadow-[0_24px_80px_rgba(0,0,0,0.24)] md:grid-cols-[112px_1fr_auto] ${!product.is_published ? "opacity-55" : ""}`}>
+                          <div className="relative h-[138px] overflow-hidden rounded-[16px] bg-line/5 md:h-[132px]">
                             <ProductImage
                               src={imageSrc(product.images[0]) || null}
                               alt={product.name}
@@ -913,19 +914,19 @@ export default function AdminPage() {
                           </div>
                           <div className="space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-[20px] tracking-[-0.02em] text-white" style={{ fontFamily: "var(--font-cormorant)" }}>{product.name}</h3>
-                              <span className="rounded-full bg-gold-accent/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-gold-accent">Próximamente</span>
-                              {!product.is_published && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Hidden</span>}
+                              <h3 className="text-[20px] tracking-[-0.02em] text-ink" style={{ fontFamily: "var(--font-cormorant)" }}>{product.name}</h3>
+                              <span className="rounded-full bg-accent px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-ink">Próximamente</span>
+                              {!product.is_published && <span className="rounded-full bg-line/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Hidden</span>}
                             </div>
                             <p className="text-[14px] text-smoke">{product.category_name || "No category"} · {formatAdminDate(product.expected_arrival_date)}</p>
-                            <p className="text-[13px] text-gold-accent">{product.price ? formatPrice(product.price) : "Price pending"}</p>
+                            <p className="text-[13px] text-accent-dark">{product.price ? formatPrice(product.price) : "Price pending"}</p>
                             <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
                             {product.images.length > 0 && (
                               <div className="flex flex-wrap gap-2 pt-1">
                                 {product.images.map((image, index) => (
-                                  <div key={`${image}-${index}`} className="relative h-14 w-11 overflow-hidden rounded-[8px] bg-white/5">
+                                  <div key={`${image}-${index}`} className="relative h-14 w-11 overflow-hidden rounded-[8px] bg-line/5">
                                     <ProductImage src={imageSrc(image)} alt={`${product.name} image ${index + 1}`} className="object-cover" />
-                                    <button type="button" className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-[14px] text-white hover:bg-red-500" onClick={() => removeUpcomingImage(product, index)} aria-label={`Remove image ${index + 1}`}>
+                                    <button type="button" className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/80 text-[14px] text-cream hover:bg-red-600" onClick={() => removeUpcomingImage(product, index)} aria-label={`Remove image ${index + 1}`}>
                                       ×
                                     </button>
                                   </div>
@@ -934,17 +935,17 @@ export default function AdminPage() {
                             )}
                           </div>
                           <div className="flex flex-col gap-2 md:min-w-[230px]">
-                            <button className="rounded-full bg-white px-4 py-2 text-[13px] text-black transition-all duration-300 hover:bg-gold-accent hover:text-white" onClick={() => editUpcomingProduct(product)}>
+                            <button className="rounded-full bg-accent px-4 py-2 text-[13px] text-ink transition-all duration-300 hover:bg-gold-accent hover:text-ink" onClick={() => editUpcomingProduct(product)}>
                               Editar
                             </button>
-                            <label className="flex cursor-pointer items-center justify-center rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent">
+                            <label className="flex cursor-pointer items-center justify-center rounded-full border border-line px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark">
                               {uploadingImage === `upcoming-${product.id}` ? "Cargando..." : "Agregar imágenes"}
                               <input className="sr-only" type="file" accept="image/*" multiple onChange={(event) => handleExistingUpcomingImageUpload(product, event)} disabled={uploadingImage !== null} />
                             </label>
-                            <button className="rounded-full border border-white/15 px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-gold-accent/50 hover:text-gold-accent" onClick={() => toggleUpcomingPublished(product)}>
+                            <button className="rounded-full border border-line px-4 py-2 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark" onClick={() => toggleUpcomingPublished(product)}>
                               {product.is_published ? "Ocultar" : "Publicar"}
                             </button>
-                            <button className="rounded-full border border-red-400/30 px-4 py-2 text-[13px] text-red-300 transition-all duration-300 hover:border-red-300/70 hover:text-red-200" onClick={() => deleteUpcomingProduct(product)}>
+                            <button className="rounded-full border border-red-500/30 px-4 py-2 text-[13px] text-red-700 transition-all duration-300 hover:border-red-300/70 hover:text-red-800" onClick={() => deleteUpcomingProduct(product)}>
                               Eliminar
                             </button>
                           </div>
@@ -958,18 +959,26 @@ export default function AdminPage() {
                <InventoryScreen products={products} apiUrl={API_URL} token={token} onReload={() => loadProducts()} onUnauthorized={handleSessionInvalid} />
              ) : activeSection === "finance" ? (
                <FinanceScreen apiUrl={API_URL} token={token} onUnauthorized={handleSessionInvalid} />
+             ) : activeSection === "raffles" ? (
+               <RafflesScreen apiUrl={API_URL} token={token} onUnauthorized={handleSessionInvalid} onBack={() => setActiveSection("more")} />
              ) : (
-               <section className="glass rounded-[30px] p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-10">
-                 <p className="text-[11px] uppercase tracking-[0.2em] text-gold-accent">Próximamente</p>
+               <section className="glass rounded-[30px] p-7 shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-10">
+                 <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Más</p>
                  <h2 className="mt-3 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>
                     Más opciones
                  </h2>
-                  <p className="mx-auto mt-3 max-w-[420px] text-[15px] leading-relaxed text-iron-gray">
-                    Esta sección estará disponible en la siguiente fase del panel administrativo.
-                  </p>
-                  <button type="button" onClick={handleLogout} className="mt-6 min-h-11 rounded-full border border-white/15 px-6 py-3 text-[13px] text-smoke hover:border-gold-accent/50 hover:text-gold-accent">
-                    Cerrar sesión
-                  </button>
+                 <div className="mt-6 space-y-3">
+                   <button type="button" onClick={() => setActiveSection("raffles")} className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-3xl border border-line bg-surface/70 p-5 text-left transition-all hover:border-accent-dark/40 hover:bg-surface/[0.05]">
+                     <span className="min-w-0">
+                       <span className="block break-words text-[22px] text-ink" style={{ fontFamily: "var(--font-cormorant)" }}>Sorteos</span>
+                       <span className="mt-1 block break-words text-[13px] leading-relaxed text-iron-gray">Crea sorteos de Instagram, agrega participantes y elige ganadoras al azar.</span>
+                     </span>
+                     <span aria-hidden="true" className="shrink-0 text-accent-dark">→</span>
+                   </button>
+                   <button type="button" onClick={handleLogout} className="min-h-11 rounded-full border border-line px-6 py-3 text-[13px] text-smoke hover:border-accent-dark/50 hover:text-accent-dark">
+                     Cerrar sesión
+                   </button>
+                 </div>
                </section>
              )}
            </>

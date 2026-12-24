@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import "./globals.css";
 import GlobalCursor from "@/components/GlobalCursor";
@@ -28,11 +28,15 @@ export const metadata: Metadata = {
     siteName: "María's Clothing",
     locale: "es_CR",
     type: "website",
-    images: [{ url: defaultOgImage, width: 64, height: 64, alt: "María's Clothing" }],
+    images: [{ url: defaultOgImage, width: 1200, height: 630, alt: "María's Clothing" }],
   },
   twitter: {
     card: "summary_large_image",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#FDF7E7",
 };
 
 export default function RootLayout({

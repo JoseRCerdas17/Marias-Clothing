@@ -42,7 +42,7 @@ function ActionPill({ children, href, className = "" }: { children: React.ReactN
   return (
     <Link
       href={href}
-      className={`inline-block bg-white text-black text-[15px] tracking-[-0.30px] px-[32px] py-[16px] rounded-[9999px] hover:bg-ash-veil transition-colors ${className}`}
+      className={`inline-block bg-accent text-ink text-[15px] tracking-[-0.30px] px-[32px] py-[16px] rounded-[9999px] hover:bg-ash-veil transition-colors ${className}`}
       style={{ fontWeight: 500 }}
     >
       {children}
@@ -76,15 +76,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               alt={product.name}
               loading="eager"
               fetchPriority="high"
-              className={`aspect-[3/4] rounded-[17.6px] border border-white/10 bg-ash-veil/10 ${product.is_sold || product.is_reserved ? "grayscale opacity-75" : ""}`}
+              className={`aspect-[3/4] rounded-[17.6px] border border-line bg-line/60 ${product.is_sold || product.is_reserved ? "grayscale opacity-75" : ""}`}
             >
               {(product.is_sold || product.is_reserved) && (
-                <span className="absolute left-4 top-4 rounded-full bg-black/80 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
+                <span className={`absolute left-4 top-4 rounded-full ${product.is_reserved ? "bg-apartado" : "bg-ink"} px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-cream backdrop-blur-sm`}>
                   {product.is_reserved ? "Apartado" : "Vendido"}
                 </span>
               )}
               {product.availability_note && (
-                <span className="absolute right-4 top-4 rounded-full bg-white/85 px-4 py-2 text-[11px] font-medium tracking-[-0.02em] text-black backdrop-blur-sm">
+                <span className="absolute right-4 top-4 rounded-full bg-surface/85 px-4 py-2 text-[11px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                   {product.availability_note}
                 </span>
               )}
@@ -101,39 +101,39 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               )}
 
               <h1
-                className="text-[35px] tracking-[-1.16px] text-white"
+                className="text-[35px] tracking-[-1.16px] text-ink"
                 style={{ fontWeight: 450, lineHeight: 1.11 }}
               >
                 {product.name}
               </h1>
 
               <p
-                className="text-[26px] tracking-[-0.78px] text-white"
+                className="text-[26px] tracking-[-0.78px] text-ink"
                 style={{ fontWeight: 450, lineHeight: 1.14 }}
               >
                 {formatPrice(product.price)}
               </p>
 
-              {!product.is_sold && !product.is_reserved && <p className="text-[13px] text-gold-accent">Pieza única</p>}
-              {!product.is_sold && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="hidden min-h-12 w-fit items-center rounded-full border border-gold-accent/50 px-6 py-3 text-[14px] text-gold-accent transition-colors hover:bg-gold-accent hover:text-black md:inline-flex">{product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>}
+              {!product.is_sold && !product.is_reserved && <p className="text-[13px] text-accent-dark">Pieza única</p>}
+              {!product.is_sold && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por WhatsApp sobre ${product.name}`} className="hidden min-h-12 w-fit items-center rounded-full border border-accent-dark/50 px-6 py-3 text-[14px] text-accent-dark transition-colors hover:bg-gold-accent hover:text-ink md:inline-flex">{product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>}
               <p className="text-[12px] leading-relaxed text-iron-gray">{storeInfo.freeDelivery} · Pago por {storeInfo.paymentMethods}</p>
 
               {product.is_sold && (
-                <p className="inline-flex w-fit rounded-full border border-gold-accent/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-gold-accent">
+                <p className="inline-flex w-fit rounded-full bg-ink px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-cream">
                   Vendido
                 </p>
               )}
-              {product.is_reserved && <p className="inline-flex w-fit rounded-full border border-amber-300/50 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-amber-300">Apartado · No disponible por ahora</p>}
+              {product.is_reserved && <p className="inline-flex w-fit rounded-full bg-apartado px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-cream">Apartado · No disponible por ahora</p>}
 
               {product.availability_note && (
-                <p className="inline-flex w-fit rounded-full border border-white/20 px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
+                <p className="inline-flex w-fit rounded-full border border-line px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
                   {product.availability_note}
                 </p>
               )}
 
               {product.description && (
                 <p
-                  className="text-[15px] tracking-[-0.30px] text-ash-veil leading-[1.5]"
+                  className="text-[15px] tracking-[-0.30px] text-smoke leading-[1.5]"
                   style={{ fontWeight: 400 }}
                 >
                   {product.description}
@@ -152,7 +152,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     {product.sizes.map((size) => (
                       <span
                         key={size}
-                        className="px-[16px] py-[8px] border border-white/20 rounded-[9999px] text-[15px] tracking-[-0.30px] text-white"
+                        className="px-[16px] py-[8px] border border-line rounded-[9999px] text-[15px] tracking-[-0.30px] text-ink"
                         style={{ fontWeight: 400 }}
                       >
                         {size}
@@ -174,7 +174,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     {product.colors.map((color) => (
                       <span
                         key={color}
-                        className="px-[16px] py-[8px] border border-white/20 rounded-[9999px] text-[15px] tracking-[-0.30px] text-white"
+                        className="px-[16px] py-[8px] border border-line rounded-[9999px] text-[15px] tracking-[-0.30px] text-ink"
                         style={{ fontWeight: 400 }}
                       >
                         {color}
@@ -186,8 +186,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               <div className="pt-[18px] space-y-[16px]">
                 {product.is_sold ? (
-                  <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-iron-gray/40 px-[32px] py-[16px] text-[15px] text-white">Vendido</span><ActionPill href="/products">Volver al catálogo</ActionPill><ActionPill href={whatsappUrl} className="bg-gold-accent text-black hover:bg-white">Preguntar por algo similar</ActionPill></div>
-                ) : product.is_reserved ? <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-amber-300/20 px-[32px] py-[16px] text-[15px] text-amber-200">Apartado · No disponible por ahora</span><ActionPill href="/products">Volver al catálogo</ActionPill></div> : null}
+                  <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-ink px-[32px] py-[16px] text-[15px] text-cream">Vendido</span><ActionPill href="/products">Volver al catálogo</ActionPill><ActionPill href={whatsappUrl} className="bg-gold-accent text-ink hover:bg-surface">Preguntar por algo similar</ActionPill></div>
+                ) : product.is_reserved ? <div className="flex flex-wrap gap-3"><span className="inline-flex min-h-11 items-center rounded-[9999px] bg-apartado px-[32px] py-[16px] text-[15px] text-cream">Apartado · No disponible por ahora</span><ActionPill href="/products">Volver al catálogo</ActionPill></div> : null}
 
                 <p
                   className="text-center text-[15px] tracking-[-0.30px] text-iron-gray"
@@ -218,29 +218,29 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <Link
                   key={related.id}
                   href={`/products/${related.slug}`}
-                  className="bg-white rounded-[17.6px] p-[26px] hover:opacity-90 transition-opacity"
+                  className="bg-surface rounded-[17.6px] p-[26px] hover:opacity-90 transition-opacity"
                 >
-                  <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-ash-veil/20">
+                  <div className="relative aspect-[3/4] mb-[18px] overflow-hidden rounded-[12px] bg-line">
                     <ProductImage
                       src={related.images[0] || null}
                       alt={related.name}
                       className={`object-cover ${related.is_sold || related.is_reserved ? "grayscale opacity-65" : ""}`}
                     />
                       {(related.is_sold || related.is_reserved) && (
-                        <span className="absolute top-3 left-3 rounded-full bg-black/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-white backdrop-blur-sm">
+                        <span className={`absolute top-3 left-3 rounded-full ${related.is_reserved ? "bg-apartado" : "bg-ink"} px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-cream backdrop-blur-sm`}>
                           {related.is_reserved ? "Apartado" : "Vendido"}
                         </span>
                       )}
                       {related.availability_note && (
-                        <span className="absolute top-3 right-3 rounded-full bg-white/85 px-3 py-1 text-[10px] font-medium tracking-[-0.02em] text-black backdrop-blur-sm">
+                        <span className="absolute top-3 right-3 rounded-full bg-surface/85 px-3 py-1 text-[10px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                           {related.availability_note}
                         </span>
                       )}
                     </div>
-                  <h3 className="text-[16px] tracking-[-0.02em] text-black" style={{ fontWeight: 450 }}>
+                  <h3 className="text-[16px] tracking-[-0.02em] text-ink" style={{ fontWeight: 450 }}>
                     {related.name}
                   </h3>
-                  <p className="text-[15px] tracking-[-0.30px] text-black mt-[6px]" style={{ fontWeight: 500 }}>
+                  <p className="text-[15px] tracking-[-0.30px] text-ink mt-[6px]" style={{ fontWeight: 500 }}>
                     {formatPrice(related.price)}
                   </p>
                 </Link>
@@ -249,7 +249,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </section>
       )}
-      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`${product.is_sold ? "Preguntar por algo similar" : product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"} sobre ${product.name}`} className="fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-50 flex min-h-12 items-center justify-center rounded-full bg-gold-accent px-5 py-3 text-center text-[14px] font-medium text-black shadow-[0_8px_30px_rgba(0,0,0,0.4)] md:hidden">{product.is_sold ? "Preguntar por algo similar" : product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>
+      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`${product.is_sold ? "Preguntar por algo similar" : product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"} sobre ${product.name}`} className="fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-50 flex min-h-12 items-center justify-center rounded-full bg-gold-accent px-5 py-3 text-center text-[14px] font-medium text-ink shadow-[0_8px_30px_rgba(0,0,0,0.4)] md:hidden">{product.is_sold ? "Preguntar por algo similar" : product.is_reserved ? "Preguntar si se libera" : "Consultar por WhatsApp"}</a>
     </main>
   );
 }

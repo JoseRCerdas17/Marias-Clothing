@@ -82,7 +82,7 @@ async function canvasBlob(image: DecodedImage, width: number, height: number) {
   canvas.height = height;
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) throw new Error("No se pudo preparar la imagen");
-  context.fillStyle = "#ffffff";
+  context.fillStyle = "#FFFCF3";
   context.fillRect(0, 0, width, height);
   context.drawImage(image, 0, 0, width, height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
@@ -335,17 +335,17 @@ const ProductImagesField = forwardRef<ProductImagesFieldHandle, Props>(function 
 
   return (
     <div className="space-y-3 md:col-span-2">
-      <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-gold-accent/50 px-5 py-3 text-center text-[14px] text-gold-accent hover:bg-gold-accent/10">
+      <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-accent-dark/50 px-5 py-3 text-center text-[14px] text-accent-dark hover:bg-gold-accent/10">
         Agregar fotos
         <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={addFiles} />
       </label>
-      {warning && <p className="text-[12px] leading-relaxed text-amber-300">{warning}</p>}
+      {warning && <p className="text-[12px] leading-relaxed text-amber-800">{warning}</p>}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {items.map((item, index) => (
-          <button key={item.id} type="button" className="relative aspect-[3/4] overflow-hidden rounded-xl bg-white/5 text-left" onClick={() => setSelectedId(item.id)}>
+          <button key={item.id} type="button" className="relative aspect-[3/4] overflow-hidden rounded-xl bg-line/5 text-left" onClick={() => setSelectedId(item.id)}>
             <ProductImage src={item.previewUrl || null} alt={`Imagen ${index + 1}`} className={`object-cover ${item.state === "error" ? "opacity-40" : ""}`} />
-            {index === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-accent px-2 py-1 text-[9px] font-semibold uppercase text-black">Portada</span>}
-            <span className="absolute bottom-1 left-1 right-1 rounded bg-black/75 px-1 py-1 text-center text-[10px] text-white">{item.state}{item.state === "subiendo" ? ` ${item.progress}%` : ""}{item.compressedSize ? ` · ${(item.compressedSize / 1024).toFixed(0)} KB` : ""}</span>
+            {index === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-accent px-2 py-1 text-[9px] font-semibold uppercase text-ink">Portada</span>}
+            <span className="absolute bottom-1 left-1 right-1 rounded bg-ink/75 px-1 py-1 text-center text-[10px] text-cream">{item.state}{item.state === "subiendo" ? ` ${item.progress}%` : ""}{item.compressedSize ? ` · ${(item.compressedSize / 1024).toFixed(0)} KB` : ""}</span>
           </button>
         ))}
       </div>
@@ -353,17 +353,17 @@ const ProductImagesField = forwardRef<ProductImagesFieldHandle, Props>(function 
         const index = items.findIndex((item) => item.id === selectedId);
         const item = items[index];
         if (!item) return null;
-        return <div className="fixed inset-x-0 bottom-0 z-[220] rounded-t-3xl border border-white/10 bg-carbon-canvas p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
-         <p className="mb-3 text-sm text-white">Acciones para la imagen {index + 1}</p>
-          {item.error && <p className="mb-3 text-xs leading-relaxed text-red-300">{item.error}</p>}
+        return <div className="fixed inset-x-0 bottom-0 z-[220] rounded-t-3xl border border-line bg-carbon-canvas p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
+         <p className="mb-3 text-sm text-ink">Acciones para la imagen {index + 1}</p>
+          {item.error && <p className="mb-3 text-xs leading-relaxed text-red-700">{item.error}</p>}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="min-h-11 rounded-full border border-white/15 text-sm text-white" onClick={() => makeCover(item.id)}>Hacer portada</button>
-            <button type="button" className="min-h-11 rounded-full border border-white/15 text-sm text-white" onClick={() => move(item.id, -1)}>Mover a la izquierda</button>
-            <button type="button" className="min-h-11 rounded-full border border-white/15 text-sm text-white" onClick={() => move(item.id, 1)}>Mover a la derecha</button>
-            <button type="button" className="min-h-11 rounded-full border border-red-400/40 text-sm text-red-300" onClick={() => remove(item.id)}>Quitar</button>
-            {item.state === "error" && <button type="button" className="col-span-2 min-h-11 rounded-full bg-gold-accent text-sm text-black" onClick={() => { if (uploadRef.current) void runUploads(uploadRef.current, true, item.id); }}>Reintentar</button>}
+            <button type="button" className="min-h-11 rounded-full border border-line text-sm text-ink" onClick={() => makeCover(item.id)}>Hacer portada</button>
+            <button type="button" className="min-h-11 rounded-full border border-line text-sm text-ink" onClick={() => move(item.id, -1)}>Mover a la izquierda</button>
+            <button type="button" className="min-h-11 rounded-full border border-line text-sm text-ink" onClick={() => move(item.id, 1)}>Mover a la derecha</button>
+            <button type="button" className="min-h-11 rounded-full border border-red-500/40 text-sm text-red-700" onClick={() => remove(item.id)}>Quitar</button>
+            {item.state === "error" && <button type="button" className="col-span-2 min-h-11 rounded-full bg-gold-accent text-sm text-ink" onClick={() => { if (uploadRef.current) void runUploads(uploadRef.current, true, item.id); }}>Reintentar</button>}
           </div>
-          <button type="button" className="mt-2 min-h-11 w-full rounded-full bg-white text-sm text-black" onClick={() => setSelectedId(null)}>Cerrar</button>
+          <button type="button" className="mt-2 min-h-11 w-full rounded-full bg-accent text-sm text-ink" onClick={() => setSelectedId(null)}>Cerrar</button>
         </div>;
       })()}
     </div>

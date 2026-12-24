@@ -45,8 +45,8 @@ function ImageFile({ src, alt, className, loading, decoding, fetchPriority, fall
 
   if (status === "error" || !activeSrc) {
     return (
-      <div role="img" aria-label="Imagen no disponible" className={`absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/5 px-4 text-iron-gray ${className}`}>
-        <svg aria-hidden="true" viewBox="0 0 64 64" className="h-12 w-12 text-gold-accent/45" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <div role="img" aria-label="Imagen no disponible" className={`absolute inset-0 flex flex-col items-center justify-center gap-2 bg-line/40 px-4 text-iron-gray ${className}`}>
+        <svg aria-hidden="true" viewBox="0 0 64 64" className="h-12 w-12 text-accent-dark/45" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M25 13c0 4-3 6-8 8l-8 4c-2 1-3 3-3 5v17h44V30c0-2-1-4-3-5l-8-4c-5-2-8-4-8-8" />
           <path d="M25 13c1 3 3 5 7 5s6-2 7-5M14 47V34m36 13V34M20 10c1-3 4-5 7-5h10c3 0 6 2 7 5" />
         </svg>
@@ -56,8 +56,8 @@ function ImageFile({ src, alt, className, loading, decoding, fetchPriority, fall
   }
 
   return (
-      <div className="absolute inset-0 bg-white/5">
-      {status === "loading" && <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white/5 via-white/15 to-white/5 motion-safe:animate-pulse motion-reduce:animate-none" />}
+      <div className="absolute inset-0 bg-line/40">
+      {status === "loading" && <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-line/30 via-line/60 to-line/30 motion-safe:animate-pulse motion-reduce:animate-none" />}
       {/* Product images can be added from arbitrary admin URLs, so avoid Next/Image host allowlists here. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img key={activeSrc} ref={setImageRef} src={usingOriginal ? activeSrc : cloudinaryOptimizedUrl(activeSrc)} alt={alt} className={`absolute inset-0 h-full w-full motion-safe:transition-opacity motion-reduce:transition-none duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"} ${className}`} loading={loading} decoding={decoding} fetchPriority={fetchPriority} onLoad={() => setStatus("loaded")} onError={handleFailure} />
