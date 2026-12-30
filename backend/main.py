@@ -389,7 +389,7 @@ class ImageUploadResponse(BaseModel):
 
 TRANSACTION_TYPES = ("ingreso", "gasto")
 PAYMENT_METHODS = ("efectivo", "SINPE", "otro")
-INCOME_CATEGORIES = ("Venta", "Abono de apartado", "Saldo de apartado", "Otro")
+INCOME_CATEGORIES = ("Venta", "Abono de apartado", "Saldo de apartado", "Aporte de capital", "Envío cobrado", "Otro")
 EXPENSE_CATEGORIES = ("Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Devolución de abono", "Salario / retiro", "Otro")
 
 
@@ -457,6 +457,8 @@ class FinanceSummary(BaseModel):
     withdrawals_total: int
     store_expenses_total: int
     profit_before_withdrawals: int
+    capital_contributions_total: int
+    sales_income_total: int
     breakdown: List[CategoryBreakdown]
 
 
@@ -1183,7 +1185,9 @@ def admin_finance_summary(
         total_expenses = sum(item.amount for item in transactions if item.type == "gasto")
         withdrawals_total = sum(item.amount for item in transactions if item.type == "gasto" and item.category == "Salario / retiro")
         store_expenses_total = total_expenses - withdrawals_total
-        profit_before_withdrawals = total_income - store_expenses_total
+        capital_contributions_total = sum(item.amount for item in transactions if item.type == "ingreso" and item.category == "Aporte de capital")
+        sales_income_total = total_income - capital_contributions_total
+        profit_before_withdrawals = sales_income_total - store_expenses_total
         grouped: dict[tuple[str, str], int] = {}
         for item in transactions:
             key = (item.type, item.category)
@@ -1199,6 +1203,8 @@ def admin_finance_summary(
             withdrawals_total=withdrawals_total,
             store_expenses_total=store_expenses_total,
             profit_before_withdrawals=profit_before_withdrawals,
+            capital_contributions_total=capital_contributions_total,
+            sales_income_total=sales_income_total,
             breakdown=breakdown,
         )
     finally:

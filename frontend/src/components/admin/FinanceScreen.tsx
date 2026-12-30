@@ -28,6 +28,8 @@ interface FinanceSummary {
   withdrawals_total: number;
   store_expenses_total: number;
   profit_before_withdrawals: number;
+  capital_contributions_total: number;
+  sales_income_total: number;
   breakdown: Array<{ category: string; type: TransactionType; total: number }>;
 }
 
@@ -40,7 +42,7 @@ interface FormState {
   payment_method: PaymentMethod;
 }
 
-const incomeCategories = ["Venta", "Abono de apartado", "Saldo de apartado", "Otro"];
+const incomeCategories = ["Venta", "Abono de apartado", "Saldo de apartado", "Aporte de capital", "Envío cobrado", "Otro"];
 const expenseCategories = ["Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Devolución de abono", "Salario / retiro", "Otro"];
 
 function costaRicaDate() {
@@ -166,6 +168,7 @@ export default function FinanceScreen({ apiUrl, token, onUnauthorized }: { apiUr
 
   const maxBreakdown = Math.max(...(summary?.breakdown.map((item) => item.total) || [1]));
   const profitBeforeWithdrawals = summary?.profit_before_withdrawals ?? 0;
+  const capitalContributions = summary?.capital_contributions_total ?? 0;
   const balance = summary?.balance ?? 0;
 
   return (
@@ -186,7 +189,7 @@ export default function FinanceScreen({ apiUrl, token, onUnauthorized }: { apiUr
       {error && <div className="rounded-2xl border border-red-500/50 bg-red-400/5 px-5 py-4 text-[14px] text-red-700">{error}</div>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="glass rounded-2xl p-5"><p className="text-[11px] uppercase tracking-[0.15em] text-iron-gray">Ingresos</p><p className="mt-2 text-[26px] text-emerald-700">{formatPrice(summary?.total_income || 0)}</p></div>
+        <div className="glass rounded-2xl p-5"><p className="text-[11px] uppercase tracking-[0.15em] text-iron-gray">Ingresos totales</p><p className="mt-2 text-[26px] text-emerald-700">{formatPrice(summary?.total_income || 0)}</p></div>
         <div className="glass rounded-2xl p-5"><p className="text-[11px] uppercase tracking-[0.15em] text-iron-gray">Gastos totales</p><p className="mt-2 text-[26px] text-red-700">{formatPrice(summary?.total_expenses || 0)}</p></div>
         <div className="glass rounded-2xl p-5"><p className="text-[11px] uppercase tracking-[0.15em] text-iron-gray">Balance</p><p className="mt-2 text-[26px] text-accent-dark">{formatPrice(summary?.balance || 0)}</p></div>
       </div>
@@ -194,12 +197,14 @@ export default function FinanceScreen({ apiUrl, token, onUnauthorized }: { apiUr
       <div className="glass rounded-2xl p-5">
         <h3 className="text-[25px]" style={{ fontFamily: "var(--font-cormorant)" }}>Resumen del periodo</h3>
         <div className="mt-2 space-y-1">
-          <div className="flex min-h-11 items-center justify-between gap-3 text-[14px]"><span className="text-smoke">Ingresos</span><span className="shrink-0 text-ink">{formatPrice(summary?.total_income || 0)}</span></div>
+          <div className="flex min-h-11 items-center justify-between gap-3 text-[14px]"><span className="text-smoke">Ingresos por ventas</span><span className="shrink-0 text-ink">{formatPrice(summary?.sales_income_total || 0)}</span></div>
           <div className="flex min-h-11 items-center justify-between gap-3 text-[14px]"><span className="text-smoke">Gastos de la tienda (sin retiros)</span><span className="shrink-0 text-ink">{formatPrice(summary?.store_expenses_total || 0)}</span></div>
           <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-accent/15 px-3 text-[14px]"><span className="font-semibold text-ink">Ganancia antes de retiros</span><span className={`shrink-0 font-semibold ${profitBeforeWithdrawals < 0 ? "text-red-700" : "text-accent-dark"}`}>{formatPrice(profitBeforeWithdrawals)}</span></div>
           <div className="flex min-h-11 items-center justify-between gap-3 text-[14px]"><span className="text-smoke">Salario / retiro</span><span className="shrink-0 text-ink">{formatPrice(summary?.withdrawals_total || 0)}</span></div>
+          {capitalContributions > 0 && <div className="flex min-h-11 items-center justify-between gap-3 text-[14px]"><span className="text-smoke">Aporte de capital</span><span className="shrink-0 text-ink">{formatPrice(capitalContributions)}</span></div>}
           <div className="flex min-h-11 items-center justify-between gap-3 text-[14px]"><span className="text-smoke">Balance (lo que queda en caja)</span><span className={`shrink-0 font-semibold ${balance < 0 ? "text-red-700" : "text-ink"}`}>{formatPrice(balance)}</span></div>
         </div>
+        <p className="mt-3 text-[12px] text-iron-gray">Balance = ventas - gastos de la tienda - retiros + aportes</p>
       </div>
 
       <div className="glass rounded-3xl p-5 md:p-7">
