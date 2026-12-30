@@ -10,7 +10,7 @@ from typing import Optional, List, Literal
 from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, UniqueConstraint, nullslast, or_, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.exc import IntegrityError
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, date as DateType, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import re
@@ -390,7 +390,7 @@ class ImageUploadResponse(BaseModel):
 TRANSACTION_TYPES = ("ingreso", "gasto")
 PAYMENT_METHODS = ("efectivo", "SINPE", "otro")
 INCOME_CATEGORIES = ("Venta", "Abono de apartado", "Saldo de apartado", "Otro")
-EXPENSE_CATEGORIES = ("Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Devolución de abono", "Otro")
+EXPENSE_CATEGORIES = ("Compra de mercadería", "Envío/transporte", "Empaque", "Publicidad", "Devolución de abono", "Salario / retiro", "Otro")
 
 
 class TransactionCreate(BaseModel):
@@ -417,7 +417,7 @@ class TransactionUpdate(BaseModel):
     amount: Optional[int] = None
     category: Optional[str] = None
     description: Optional[str] = None
-    date: Optional[date] = None
+    date: Optional[DateType] = None
     payment_method: Optional[Literal["efectivo", "SINPE", "otro"]] = None
     product_id: Optional[int] = None
 
@@ -454,6 +454,9 @@ class FinanceSummary(BaseModel):
     total_income: int
     total_expenses: int
     balance: int
+    withdrawals_total: int
+    store_expenses_total: int
+    profit_before_withdrawals: int
     breakdown: List[CategoryBreakdown]
 
 
@@ -1178,6 +1181,9 @@ def admin_finance_summary(
         transactions = query.all()
         total_income = sum(item.amount for item in transactions if item.type == "ingreso")
         total_expenses = sum(item.amount for item in transactions if item.type == "gasto")
+        withdrawals_total = sum(item.amount for item in transactions if item.type == "gasto" and item.category == "Salario / retiro")
+        store_expenses_total = total_expenses - withdrawals_total
+        profit_before_withdrawals = total_income - store_expenses_total
         grouped: dict[tuple[str, str], int] = {}
         for item in transactions:
             key = (item.type, item.category)
@@ -1190,6 +1196,9 @@ def admin_finance_summary(
             total_income=total_income,
             total_expenses=total_expenses,
             balance=total_income - total_expenses,
+            withdrawals_total=withdrawals_total,
+            store_expenses_total=store_expenses_total,
+            profit_before_withdrawals=profit_before_withdrawals,
             breakdown=breakdown,
         )
     finally:
