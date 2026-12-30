@@ -10,7 +10,7 @@ from typing import Optional, List, Literal
 from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, DateTime, JSON, ForeignKey, UniqueConstraint, nullslast, or_, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.exc import IntegrityError
-from datetime import date, date as DateType, datetime, timedelta, timezone
+from datetime import date, date as DateType, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import re
@@ -62,6 +62,7 @@ class ProductDB(Base):
     availability_note = Column(String(200))
     is_featured = Column(Boolean, default=False)
     is_sold = Column(Boolean, default=False)
+    sold_at = Column(Date, nullable=True)
     is_active = Column(Boolean, default=True)
     is_reserved = Column(Boolean, nullable=True, default=False)
     stock_quantity = Column(Integer, nullable=True, default=1)
@@ -168,6 +169,8 @@ def ensure_schema():
             column_names = {column[1] for column in columns}
             if "is_sold" not in column_names:
                 connection.execute(text("ALTER TABLE products ADD COLUMN is_sold BOOLEAN DEFAULT 0"))
+            if "sold_at" not in column_names:
+                connection.execute(text("ALTER TABLE products ADD COLUMN sold_at DATE"))
             if "availability_note" not in column_names:
                 connection.execute(text("ALTER TABLE products ADD COLUMN availability_note VARCHAR(200)"))
             if "stock_quantity" not in column_names:
@@ -185,6 +188,7 @@ def ensure_schema():
                 connection.execute(text("ALTER TABLE upcoming_products ADD COLUMN images JSON DEFAULT '[]'"))
         else:
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS is_sold BOOLEAN DEFAULT FALSE"))
+            connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS sold_at DATE"))
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS availability_note VARCHAR(200)"))
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER"))
             connection.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_price INTEGER"))
@@ -247,6 +251,7 @@ class Product(BaseModel):
 
 class AdminProduct(Product):
     stock_quantity: int
+    sold_at: Optional[date] = None
     cost_price: Optional[int] = None
     reservation_id: Optional[int] = None
     reservation_deposit: Optional[int] = None
@@ -299,12 +304,23 @@ class ProductAdminUpdate(BaseModel):
 class InventoryUpdate(BaseModel):
     cost_price: Optional[int] = Field(default=None, ge=0)
     is_sold: Optional[bool] = None
+    sold_at: Optional[date] = None
 
 
 class SaleCreate(BaseModel):
     sale_price: int = Field(gt=0)
     payment_method: Literal["efectivo", "SINPE", "otro"]
     create_income: bool = True
+    sold_date: Optional[date] = None
+
+
+class ProductStats(BaseModel):
+    published_count: int
+    sold_count: int
+    sold_without_date_count: int
+    available_now: int
+    reserved_now: int
+    upcoming_count: int
 
 
 class ReservationCreate(BaseModel):
@@ -636,11 +652,11 @@ def unique_slug(db, name: str) -> str:
 
 def validate_upcoming_payload(payload: UpcomingProductCreate | UpcomingProductUpdate):
     if payload.name is not None and not payload.name.strip():
-        raise HTTPException(status_code=400, detail="Upcoming product name is required")
+        raise HTTPException(status_code=400, detail="El nombre del próximo ingreso es obligatorio")
     if payload.price is not None and payload.price <= 0:
-        raise HTTPException(status_code=400, detail="Price must be a positive number")
+        raise HTTPException(status_code=400, detail="El precio debe ser un número mayor que 0")
     if payload.images is not None and any(not image.strip() for image in payload.images):
-        raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
+        raise HTTPException(status_code=400, detail="Las URLs de imágenes no pueden estar vacías")
     if payload.images is not None and any(image.strip().lower().startswith("blob:") for image in payload.images):
         raise HTTPException(status_code=422, detail="Las fotos deben terminar de subirse antes de guardar el producto")
 
@@ -661,11 +677,11 @@ def validate_category_id(db, category_id: Optional[int], required: bool = True, 
 
 def validate_product_payload(payload: ProductAdminCreate | ProductAdminUpdate, db, is_create: bool = False, existing_category_id: Optional[int] = None):
     if payload.name is not None and not payload.name.strip():
-        raise HTTPException(status_code=400, detail="Product name is required")
+        raise HTTPException(status_code=400, detail="El nombre del producto es obligatorio")
     if payload.price is not None and payload.price <= 0:
-        raise HTTPException(status_code=400, detail="Price must be a positive number")
+        raise HTTPException(status_code=400, detail="El precio debe ser un número mayor que 0")
     if payload.images is not None and any(not image.strip() for image in payload.images):
-        raise HTTPException(status_code=400, detail="Image URLs cannot be empty")
+        raise HTTPException(status_code=400, detail="Las URLs de imágenes no pueden estar vacías")
     if payload.images is not None and any(image.strip().lower().startswith("blob:") for image in payload.images):
         raise HTTPException(status_code=422, detail="Las fotos deben terminar de subirse antes de guardar el producto")
     if is_create:
@@ -723,6 +739,7 @@ def serialize_admin_product(db, product: ProductDB) -> AdminProduct:
     reservation = db.query(ReservationDB).filter(ReservationDB.product_id == product.id, ReservationDB.status == "activa").first()
     return AdminProduct(
         **public_product.model_dump(),
+        sold_at=product.sold_at,
         stock_quantity=effective_stock_quantity(product),
         cost_price=product.cost_price,
         reservation_id=reservation.id if reservation else None,
@@ -1235,6 +1252,62 @@ def admin_get_products():
     return result
 
 
+@app.get("/admin/products/stats", response_model=ProductStats, dependencies=[Depends(require_admin)])
+def admin_product_stats(
+    period: Optional[Literal["hoy", "semana", "mes"]] = Query(None),
+    date_from: Optional[date] = Query(None, alias="from"),
+    date_to: Optional[date] = Query(None, alias="to"),
+):
+    date_from, date_to = resolve_finance_period(period, date_from, date_to)
+
+    def in_period(value: date) -> bool:
+        if date_from and value < date_from:
+            return False
+        if date_to and value > date_to:
+            return False
+        return True
+
+    # created_at is stored in UTC: convert the CR period dates to UTC bounds
+    # [start of first day, start of the day after the last day) before comparing.
+    published_from = None
+    published_until = None
+    if date_from:
+        published_from = datetime.combine(date_from, time.min, tzinfo=CR_TIMEZONE).astimezone(timezone.utc).replace(tzinfo=None)
+    if date_to:
+        published_until = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=CR_TIMEZONE).astimezone(timezone.utc).replace(tzinfo=None)
+
+    db = SessionLocal()
+    try:
+        products = db.query(ProductDB).filter(ProductDB.is_active == True).all()
+        published_count = 0
+        for product in products:
+            if not product.created_at:
+                continue
+            if isinstance(product.created_at, datetime):
+                created_at = product.created_at
+                if created_at.tzinfo is not None:
+                    created_at = created_at.astimezone(timezone.utc).replace(tzinfo=None)
+            elif isinstance(product.created_at, date):
+                created_at = datetime.combine(product.created_at, time.min, tzinfo=CR_TIMEZONE).astimezone(timezone.utc).replace(tzinfo=None)
+            else:
+                continue
+            if published_from and created_at < published_from:
+                continue
+            if published_until and created_at >= published_until:
+                continue
+            published_count += 1
+        return ProductStats(
+            published_count=published_count,
+            sold_count=sum(1 for product in products if product.is_sold and product.sold_at and in_period(product.sold_at)),
+            sold_without_date_count=sum(1 for product in products if product.is_sold and not product.sold_at),
+            available_now=sum(1 for product in products if not product.is_sold and not product.is_reserved),
+            reserved_now=sum(1 for product in products if product.is_reserved and not product.is_sold),
+            upcoming_count=db.query(UpcomingProductDB).filter(UpcomingProductDB.is_published == True).count(),
+        )
+    finally:
+        db.close()
+
+
 @app.get("/admin/upcoming-products", response_model=List[UpcomingProductResponse], dependencies=[Depends(require_admin)])
 def admin_get_upcoming_products():
     db = SessionLocal()
@@ -1315,7 +1388,7 @@ def admin_update_product(product_id: int, payload: ProductAdminUpdate):
     product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
     if not product:
         db.close()
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
     validate_product_payload(payload, db, existing_category_id=product.category_id)
     active_reservation = db.query(ReservationDB).filter(ReservationDB.product_id == product.id, ReservationDB.status == "activa").first()
     if active_reservation and (payload.is_active is False or payload.is_sold is not None):
@@ -1333,6 +1406,11 @@ def admin_update_product(product_id: int, payload: ProductAdminUpdate):
         updates["images"] = clean_image_list(updates["images"])
     if "is_sold" in updates:
         updates["stock_quantity"] = 0 if updates["is_sold"] else 1
+        if updates["is_sold"]:
+            if not product.is_sold:
+                updates["sold_at"] = costa_rica_today()
+        else:
+            updates["sold_at"] = None
 
     for field, value in updates.items():
         setattr(product, field, value)
@@ -1350,7 +1428,7 @@ def admin_delete_product(product_id: int):
     product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
     if not product:
         db.close()
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
 
     if db.query(ReservationDB).filter(ReservationDB.product_id == product.id, ReservationDB.status == "activa").first():
         db.close()
@@ -1374,8 +1452,19 @@ def admin_update_inventory(product_id: int, payload: InventoryUpdate):
         updates = payload.model_dump(exclude_unset=True)
         if product.is_reserved and "is_sold" in updates:
             raise HTTPException(status_code=409, detail="Completa el pago o cancela el apartado antes de cambiar la disponibilidad")
+        next_is_sold = updates.get("is_sold", product.is_sold)
+        if updates.get("sold_at") is not None:
+            if not next_is_sold:
+                raise HTTPException(status_code=422, detail="Solo puedes editar la fecha de venta de un producto vendido")
+            if updates["sold_at"] > costa_rica_today():
+                raise HTTPException(status_code=422, detail="La fecha de venta no puede ser futura")
         if "is_sold" in updates:
             updates["stock_quantity"] = 0 if updates["is_sold"] else 1
+            if updates["is_sold"]:
+                if not product.is_sold and "sold_at" not in updates:
+                    updates["sold_at"] = costa_rica_today()
+            else:
+                updates["sold_at"] = None
         for field, value in updates.items():
             setattr(product, field, value)
         db.commit()
@@ -1387,6 +1476,9 @@ def admin_update_inventory(product_id: int, payload: InventoryUpdate):
 
 @app.post("/admin/inventory/{product_id}/sale", response_model=AdminProduct, dependencies=[Depends(require_admin)])
 def admin_register_sale(product_id: int, payload: SaleCreate):
+    sold_date = payload.sold_date or costa_rica_today()
+    if sold_date > costa_rica_today():
+        raise HTTPException(status_code=422, detail="La fecha de venta no puede ser futura")
     db = SessionLocal()
     try:
         updated = (
@@ -1397,7 +1489,7 @@ def admin_register_sale(product_id: int, payload: SaleCreate):
                 or_(ProductDB.is_sold == False, ProductDB.is_sold.is_(None)),
                 or_(ProductDB.is_reserved == False, ProductDB.is_reserved.is_(None)),
             )
-            .update({"is_sold": True, "stock_quantity": 0}, synchronize_session=False)
+            .update({"is_sold": True, "stock_quantity": 0, "sold_at": sold_date}, synchronize_session=False)
         )
         if updated == 0:
             product = db.query(ProductDB).filter(ProductDB.id == product_id).first()
@@ -1414,7 +1506,7 @@ def admin_register_sale(product_id: int, payload: SaleCreate):
                 amount=payload.sale_price,
                 category="Venta",
                 description=product.name,
-                date=costa_rica_today(),
+                date=sold_date,
                 payment_method=payload.payment_method,
                 product_id=product.id,
             ))
@@ -1528,6 +1620,7 @@ def admin_complete_reservation(reservation_id: int, payload: ReservationComplete
             reservation.final_transaction_id = transaction.id
         product.is_reserved = False
         product.is_sold = True
+        product.sold_at = costa_rica_today()
         product.stock_quantity = 0
         reservation.status = "completada"
         reservation.completed_at = datetime.utcnow()
@@ -1635,7 +1728,7 @@ def update_upcoming_product(product_id: int, payload: UpcomingProductUpdate):
     product = db.query(UpcomingProductDB).filter(UpcomingProductDB.id == product_id).first()
     if not product:
         db.close()
-        raise HTTPException(status_code=404, detail="Upcoming product not found")
+        raise HTTPException(status_code=404, detail="Próximo ingreso no encontrado")
     validate_upcoming_payload(payload)
     validate_upcoming_category(payload, db, existing_category_id=product.category_id)
 
@@ -1664,7 +1757,7 @@ def delete_upcoming_product(product_id: int):
     product = db.query(UpcomingProductDB).filter(UpcomingProductDB.id == product_id).first()
     if not product:
         db.close()
-        raise HTTPException(status_code=404, detail="Upcoming product not found")
+        raise HTTPException(status_code=404, detail="Próximo ingreso no encontrado")
 
     result = serialize_upcoming_product(db, product)
     db.delete(product)

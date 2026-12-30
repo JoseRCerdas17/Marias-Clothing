@@ -8,7 +8,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { AdminSection } from "@/components/admin/AdminNavigation";
 import FinanceScreen from "@/components/admin/FinanceScreen";
 import RafflesScreen from "@/components/admin/RafflesScreen";
-import InventoryScreen, { AdminProduct as InventoryProduct } from "@/components/admin/InventoryScreen";
+import InventoryScreen, { AdminProduct as InventoryProduct, Filter as InventoryFilter } from "@/components/admin/InventoryScreen";
 import ProductImagesField, { ProductImagesFieldHandle } from "@/components/admin/ProductImagesField";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
@@ -88,6 +88,21 @@ function imageSrc(image?: string) {
   return image.startsWith("/product-images/") ? `${API_URL}${image}` : image;
 }
 
+function costaRicaDate() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
+}
+
+type StatsPeriod = "hoy" | "semana" | "mes" | "rango";
+
+interface ProductStats {
+  published_count: number;
+  sold_count: number;
+  sold_without_date_count: number;
+  available_now: number;
+  reserved_now: number;
+  upcoming_count: number;
+}
+
 function randomWelcomeMessage() {
   return welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
 }
@@ -107,6 +122,11 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [uploadingImage, setUploadingImage] = useState<"product" | "upcoming" | `product-${number}` | `upcoming-${number}` | null>(null);
   const [activeSection, setActiveSection] = useState<AdminSection>("products");
+  const [statsPeriod, setStatsPeriod] = useState<StatsPeriod>("mes");
+  const [statsFrom, setStatsFrom] = useState(costaRicaDate());
+  const [statsTo, setStatsTo] = useState(costaRicaDate());
+  const [productStats, setProductStats] = useState<ProductStats | null>(null);
+  const [inventoryFilter, setInventoryFilter] = useState<InventoryFilter>("all");
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeMessage, setWelcomeMessage] = useState(welcomeMessages[0]);
   const [savingProduct, setSavingProduct] = useState(false);
@@ -118,9 +138,6 @@ export default function AdminPage() {
   const createImagesRef = useRef<ProductImagesFieldHandle>(null);
   const productImagesRefs = useRef<Record<number, ProductImagesFieldHandle | null>>({});
 
-  const activeProducts = products.filter((product) => product.is_active).length;
-  const soldProducts = products.filter((product) => product.is_sold && product.is_active).length;
-  const publishedUpcomingProducts = upcomingProducts.filter((product) => product.is_published).length;
   const canonicalCategoryIds = new Set(categories.map((category) => category.id));
   const uncategorizedProducts = products.filter((product) => !product.category_id || !canonicalCategoryIds.has(product.category_id));
   const visibleAdminProducts = categoryFilter === "uncategorized" ? uncategorizedProducts : products;
@@ -260,7 +277,7 @@ export default function AdminPage() {
   }
 
   async function removeUpcomingImage(product: UpcomingProduct, imageIndex: number) {
-    const confirmed = window.confirm(`Remove image ${imageIndex + 1} from "${product.name}"?`);
+    const confirmed = window.confirm(`¿Quitar la imagen ${imageIndex + 1} de "${product.name}"?`);
     if (!confirmed) return;
 
     try {
@@ -283,10 +300,27 @@ export default function AdminPage() {
       const data = await adminRequest<(Product & InventoryProduct)[]>("/admin/products", {}, authToken);
       setProducts(data);
       setPriceDrafts(Object.fromEntries(data.map((product) => [product.id, String(product.price)])));
+      await loadProductStats(authToken);
     } catch (error) {
       setFeedback({ type: "error", message: error instanceof Error ? error.message : "No se pudieron cargar los productos" });
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadProductStats(authToken = token) {
+    try {
+      const params = new URLSearchParams();
+      if (statsPeriod === "rango") {
+        params.set("from", statsFrom);
+        params.set("to", statsTo);
+      } else {
+        params.set("period", statsPeriod);
+      }
+      const data = await adminRequest<ProductStats>(`/admin/products/stats?${params.toString()}`, {}, authToken);
+      setProductStats(data);
+    } catch {
+      setProductStats(null);
     }
   }
 
@@ -338,6 +372,12 @@ export default function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!token) return;
+    void loadProductStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, statsPeriod, statsFrom, statsTo]);
+
   function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextToken = tokenInput.trim();
@@ -356,6 +396,7 @@ export default function AdminPage() {
   function handleLogout() {
     handleSessionInvalid();
     setFeedback(null);
+    setProductStats(null);
     setProducts([]);
     setUpcomingProducts([]);
     setUpcomingForm(emptyUpcomingForm);
@@ -505,7 +546,7 @@ export default function AdminPage() {
   }
 
   async function handleDelete(product: Product) {
-    const confirmed = window.confirm(`Remove "${product.name}" from the catalog?`);
+    const confirmed = window.confirm(`¿Retirar "${product.name}" del catálogo?`);
     if (!confirmed) return;
 
     try {
@@ -595,7 +636,7 @@ export default function AdminPage() {
   }
 
   async function deleteUpcomingProduct(product: UpcomingProduct) {
-    const confirmed = window.confirm(`Delete "${product.name}" from upcoming arrivals?`);
+    const confirmed = window.confirm(`¿Eliminar "${product.name}" de los próximos ingresos?`);
     if (!confirmed) return;
 
     try {
@@ -609,7 +650,7 @@ export default function AdminPage() {
   }
 
   return (
-    <AdminShell activeSection={activeSection} onSectionChange={setActiveSection}>
+    <AdminShell activeSection={activeSection} onSectionChange={(section) => { setActiveSection(section); if (section !== "inventory") setInventoryFilter("all"); }}>
     <main className="relative min-h-screen overflow-hidden bg-carbon-canvas px-5 py-8 text-bone-white md:px-8 md:py-12">
       <div className="pointer-events-none absolute inset-0 gradient-mesh opacity-80" />
       <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-gold-accent/10 blur-[140px]" />
@@ -620,7 +661,7 @@ export default function AdminPage() {
             <button
               className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full border border-line text-smoke transition-all duration-300 hover:border-accent-dark/60 hover:text-accent-dark"
               onClick={() => setShowWelcome(false)}
-              aria-label="Close welcome message"
+              aria-label="Cerrar mensaje de bienvenida"
             >
               ×
             </button>
@@ -648,12 +689,12 @@ export default function AdminPage() {
         <header className="glass rounded-[30px] px-6 py-7 md:px-8 md:py-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-[12px] uppercase tracking-[0.28em] text-accent-dark">Maria&apos;s Clothing Admin</p>
+            <p className="text-[12px] uppercase tracking-[0.28em] text-accent-dark">Panel de administración</p>
             <h1 className="mt-3 text-[44px] tracking-[-2.35px] md:text-[58px]" style={{ fontFamily: "var(--font-cormorant)", lineHeight: 0.92 }}>
-              Product Management
+              Gestión de productos
             </h1>
             <p className="mt-4 max-w-[560px] text-[15px] leading-relaxed text-iron-gray">
-              A quiet workspace for editing prices, availability, and new catalog pieces.
+              Un espacio tranquilo para editar precios, disponibilidad y piezas nuevas del catálogo.
             </p>
           </div>
 
@@ -665,23 +706,34 @@ export default function AdminPage() {
           </div>
 
           {token && (
-            <div className="mt-8 grid gap-3 md:grid-cols-4">
-              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Total</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-ink">{products.length}</p>
+            <div className="mt-8">
+              <div className="flex flex-wrap gap-2">
+                {(["hoy", "semana", "mes", "rango"] as StatsPeriod[]).map((item) => <button key={item} type="button" onClick={() => setStatsPeriod(item)} className={`min-h-11 rounded-full px-5 py-3 text-[13px] capitalize ${statsPeriod === item ? "bg-accent text-ink" : "border border-line text-smoke hover:border-accent-dark/50 hover:text-accent-dark"}`}>{item === "rango" ? "Rango" : item}</button>)}
               </div>
-              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Activos</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-ink">{activeProducts}</p>
+              {statsPeriod === "rango" && <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-[12px] text-iron-gray">Desde<input className="admin-input mt-2 min-h-11 w-full" type="date" value={statsFrom} onChange={(event) => setStatsFrom(event.target.value)} /></label><label className="text-[12px] text-iron-gray">Hasta<input className="admin-input mt-2 min-h-11 w-full" type="date" value={statsTo} onChange={(event) => setStatsTo(event.target.value)} /></label></div>}
+              <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+                <div className="rounded-[20px] border border-line bg-surface/70 p-4">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Publicadas</p>
+                  <p className="mt-1 text-[24px] tracking-[-0.78px] text-ink">{productStats?.published_count ?? 0}</p>
+                </div>
+                <div className="rounded-[20px] border border-line bg-surface/70 p-4">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Vendidas</p>
+                  <p className="mt-1 text-[24px] tracking-[-0.78px] text-accent-dark">{productStats?.sold_count ?? 0}</p>
+                </div>
+                <div className="rounded-[20px] border border-line bg-surface/70 p-4">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Disponibles ahora</p>
+                  <p className="mt-1 text-[24px] tracking-[-0.78px] text-ink">{productStats?.available_now ?? 0}</p>
+                </div>
+                <div className="rounded-[20px] border border-line bg-surface/70 p-4">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Apartadas ahora</p>
+                  <p className="mt-1 text-[24px] tracking-[-0.78px] text-amber-800">{productStats?.reserved_now ?? 0}</p>
+                </div>
+                <div className="rounded-[20px] border border-line bg-surface/70 p-4">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Próximamente</p>
+                  <p className="mt-1 text-[24px] tracking-[-0.78px] text-accent-dark">{productStats?.upcoming_count ?? 0}</p>
+                </div>
               </div>
-              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Vendidos</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-accent-dark">{soldProducts}</p>
-              </div>
-              <div className="rounded-[20px] border border-line bg-surface/70 p-5">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-iron-gray">Próximamente</p>
-                <p className="mt-2 text-[28px] tracking-[-0.78px] text-accent-dark">{publishedUpcomingProducts}</p>
-              </div>
+              <button type="button" onClick={() => { setInventoryFilter("no_date"); setActiveSection("inventory"); }} className="mt-3 text-left text-[12px] text-iron-gray underline decoration-line underline-offset-4 transition-colors hover:text-accent-dark">{productStats?.sold_without_date_count ?? 0} vendidas sin fecha (anteriores al registro)</button>
             </div>
           )}
         </header>
@@ -803,7 +855,7 @@ export default function AdminPage() {
                            </button>
                          ))}
                        </div>
-                      <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
+                      <p className="text-[13px] text-iron-gray">{product.images.length} {product.images.length === 1 ? "imagen" : "imágenes"}</p>
                       {product.availability_note && <p className="text-[13px] text-accent-dark">{product.availability_note}</p>}
                        <ProductImagesField key={`${product.id}:${product.images.join("|")}`} ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
                     </div>
@@ -840,26 +892,26 @@ export default function AdminPage() {
               <>
                 <section className="glass rounded-[30px] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.2)] md:p-8">
                   <div className="flex flex-col gap-2">
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Coming soon</p>
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Próximamente</p>
                     <h2 className="text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>
-                      {editingUpcomingId ? "Edit upcoming item" : "Add upcoming item"}
+                      {editingUpcomingId ? "Editar próximo ingreso" : "Agregar próximo ingreso"}
                     </h2>
                   </div>
                   <form className="mt-7 grid gap-4 md:grid-cols-2" onSubmit={handleSaveUpcomingProduct}>
-                    <input className="admin-input" value={upcomingForm.name} onChange={(event) => setUpcomingForm({ ...upcomingForm, name: event.target.value })} placeholder="Name *" />
-                    <input className="admin-input" value={upcomingForm.price} onChange={(event) => setUpcomingForm({ ...upcomingForm, price: event.target.value })} placeholder="Price optional" type="number" min="1" step="1" />
+                    <input className="admin-input" value={upcomingForm.name} onChange={(event) => setUpcomingForm({ ...upcomingForm, name: event.target.value })} placeholder="Nombre *" />
+                    <input className="admin-input" value={upcomingForm.price} onChange={(event) => setUpcomingForm({ ...upcomingForm, price: event.target.value })} placeholder="Precio (opcional)" type="number" min="1" step="1" />
                      <select required className="admin-input" value={upcomingForm.category_id} onChange={(event) => setUpcomingForm({ ...upcomingForm, category_id: event.target.value })}>
                        <option value="" disabled>Selecciona una categoría</option>
                       {categories.map((category) => (
                         <option key={category.id} value={category.id}>{category.name}</option>
                       ))}
                     </select>
-                    <input className="admin-input" value={upcomingForm.expected_arrival_date} onChange={(event) => setUpcomingForm({ ...upcomingForm, expected_arrival_date: event.target.value })} type="date" aria-label="Expected arrival date optional" />
-                    <textarea className="admin-input min-h-[110px] md:col-span-2" value={upcomingForm.description} onChange={(event) => setUpcomingForm({ ...upcomingForm, description: event.target.value })} placeholder="Description" />
+                    <input className="admin-input" value={upcomingForm.expected_arrival_date} onChange={(event) => setUpcomingForm({ ...upcomingForm, expected_arrival_date: event.target.value })} type="date" aria-label="Fecha estimada de llegada (opcional)" />
+                    <textarea className="admin-input min-h-[110px] md:col-span-2" value={upcomingForm.description} onChange={(event) => setUpcomingForm({ ...upcomingForm, description: event.target.value })} placeholder="Descripción" />
                     <div className="space-y-3 md:col-span-2">
-                      <textarea className="admin-input min-h-[90px] w-full" value={upcomingForm.images} onChange={(event) => setUpcomingForm({ ...upcomingForm, images: event.target.value })} placeholder="Image URLs or /product-images/file.jpeg, one per line" />
+                      <textarea className="admin-input min-h-[90px] w-full" value={upcomingForm.images} onChange={(event) => setUpcomingForm({ ...upcomingForm, images: event.target.value })} placeholder="URLs de imágenes o /product-images/archivo.jpeg, una por línea" />
                       <label className="flex cursor-pointer items-center justify-center rounded-full border border-line px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark">
-                        {uploadingImage === "upcoming" ? "Uploading images..." : "Upload one or more images from phone or PC"}
+                        {uploadingImage === "upcoming" ? "Subiendo imágenes..." : "Subir una o más imágenes desde el teléfono o la PC"}
                         <input className="sr-only" type="file" accept="image/*" multiple onChange={handleUpcomingImageUpload} disabled={uploadingImage !== null} />
                       </label>
                     </div>
@@ -870,16 +922,16 @@ export default function AdminPage() {
                         checked={upcomingForm.is_published}
                         onChange={(event) => setUpcomingForm({ ...upcomingForm, is_published: event.target.checked })}
                       />
-                      Published
+                      Publicado
                     </label>
 
                     <div className="flex flex-wrap gap-3 md:col-span-2">
                       <button className="w-fit rounded-full bg-accent px-7 py-3.5 text-[14px] font-medium text-ink transition-all duration-300 hover:bg-gold-accent hover:text-ink hover:shadow-[0_12px_40px_rgba(168,50,111,0.2)] active:scale-[0.98]">
-                        {editingUpcomingId ? "Save changes" : "Add upcoming item"}
+                        {editingUpcomingId ? "Guardar cambios" : "Agregar próximo ingreso"}
                       </button>
                       {editingUpcomingId && (
                         <button type="button" className="rounded-full border border-line px-7 py-3.5 text-[14px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark" onClick={cancelUpcomingEdit}>
-                          Cancel edit
+                          Cancelar edición
                         </button>
                       )}
                     </div>
@@ -889,18 +941,18 @@ export default function AdminPage() {
                 <section className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Upcoming arrivals</p>
+                      <p className="text-[11px] uppercase tracking-[0.2em] text-accent-dark">Próximos ingresos</p>
                       <h2 className="mt-1 text-[34px] tracking-[-1.16px]" style={{ fontFamily: "var(--font-cormorant)" }}>Próximos ingresos</h2>
                     </div>
                     <button className="rounded-full border border-line px-5 py-3 text-[13px] text-smoke transition-all duration-300 hover:border-accent-dark/50 hover:text-accent-dark disabled:opacity-50" onClick={() => loadUpcomingProducts()} disabled={loading}>
-                      {loading ? "Loading..." : "Refresh"}
+                      {loading ? "Cargando..." : "Actualizar"}
                     </button>
                   </div>
 
                   <div className="grid gap-4">
                     {upcomingProducts.length === 0 ? (
                       <div className="glass rounded-[24px] p-8 text-center text-[14px] text-iron-gray">
-                        No upcoming products yet.
+                        Aún no hay próximos ingresos.
                       </div>
                     ) : (
                       upcomingProducts.map((product) => (
@@ -916,17 +968,17 @@ export default function AdminPage() {
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="text-[20px] tracking-[-0.02em] text-ink" style={{ fontFamily: "var(--font-cormorant)" }}>{product.name}</h3>
                               <span className="rounded-full bg-accent px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-ink">Próximamente</span>
-                              {!product.is_published && <span className="rounded-full bg-line/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Hidden</span>}
+                              {!product.is_published && <span className="rounded-full bg-line/10 px-2.5 py-1 text-[10px] uppercase tracking-[0.15em] text-smoke">Oculto</span>}
                             </div>
-                            <p className="text-[14px] text-smoke">{product.category_name || "No category"} · {formatAdminDate(product.expected_arrival_date)}</p>
-                            <p className="text-[13px] text-accent-dark">{product.price ? formatPrice(product.price) : "Price pending"}</p>
-                            <p className="text-[13px] text-iron-gray">{product.images.length} image{product.images.length === 1 ? "" : "s"}</p>
+                            <p className="text-[14px] text-smoke">{product.category_name || "Sin categoría"} · {formatAdminDate(product.expected_arrival_date)}</p>
+                            <p className="text-[13px] text-accent-dark">{product.price ? formatPrice(product.price) : "Precio pendiente"}</p>
+                            <p className="text-[13px] text-iron-gray">{product.images.length} {product.images.length === 1 ? "imagen" : "imágenes"}</p>
                             {product.images.length > 0 && (
                               <div className="flex flex-wrap gap-2 pt-1">
                                 {product.images.map((image, index) => (
                                   <div key={`${image}-${index}`} className="relative h-14 w-11 overflow-hidden rounded-[8px] bg-line/5">
-                                    <ProductImage src={imageSrc(image)} alt={`${product.name} image ${index + 1}`} className="object-cover" />
-                                    <button type="button" className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/80 text-[14px] text-cream hover:bg-red-600" onClick={() => removeUpcomingImage(product, index)} aria-label={`Remove image ${index + 1}`}>
+                                    <ProductImage src={imageSrc(image)} alt={`${product.name} imagen ${index + 1}`} className="object-cover" />
+                                    <button type="button" className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/80 text-[14px] text-cream hover:bg-red-600" onClick={() => removeUpcomingImage(product, index)} aria-label={`Quitar imagen ${index + 1}`}>
                                       ×
                                     </button>
                                   </div>
@@ -956,7 +1008,7 @@ export default function AdminPage() {
                 </section>
               </>
              ) : activeSection === "inventory" ? (
-               <InventoryScreen products={products} apiUrl={API_URL} token={token} onReload={() => loadProducts()} onUnauthorized={handleSessionInvalid} />
+               <InventoryScreen key={inventoryFilter} initialFilter={inventoryFilter} products={products} apiUrl={API_URL} token={token} onReload={() => loadProducts()} onUnauthorized={handleSessionInvalid} />
              ) : activeSection === "finance" ? (
                <FinanceScreen apiUrl={API_URL} token={token} onUnauthorized={handleSessionInvalid} />
              ) : activeSection === "raffles" ? (
