@@ -80,7 +80,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
                 {product.is_reserved ? "Apartado" : "Vendido"}
               </span>
             )}
-            {product.availability_note && (
+            {!product.is_sold && !product.is_reserved && product.availability_note && (
               <span className="absolute top-4 right-4 rounded-full bg-surface/85 px-4 py-2 text-[11px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                 {product.availability_note}
               </span>
@@ -117,7 +117,7 @@ export default function QuickViewModal({ product, isOpen, onClose }: QuickViewMo
               </p>
             )}
 
-            {product.availability_note && (
+            {!product.is_sold && !product.is_reserved && product.availability_note && (
               <p className="mb-4 inline-flex w-fit rounded-full border border-line px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
                 {product.availability_note}
               </p>

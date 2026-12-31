@@ -267,7 +267,7 @@ function ProductShowcase({ products, title, subtitle, imageIndex = 0, reverse = 
                           {product.is_reserved ? "Apartado" : "Vendido"}
                       </span>
                     )}
-                    {product.availability_note && (
+                    {!product.is_sold && !product.is_reserved && product.availability_note && (
                       <span className="absolute top-4 right-4 rounded-full bg-surface/85 px-3 py-1 text-[10px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                         {product.availability_note}
                       </span>

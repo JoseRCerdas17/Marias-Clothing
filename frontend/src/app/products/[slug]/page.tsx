@@ -83,7 +83,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   {product.is_reserved ? "Apartado" : "Vendido"}
                 </span>
               )}
-              {product.availability_note && (
+              {!product.is_sold && !product.is_reserved && product.availability_note && (
                 <span className="absolute right-4 top-4 rounded-full bg-surface/85 px-4 py-2 text-[11px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                   {product.availability_note}
                 </span>
@@ -125,7 +125,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               )}
               {product.is_reserved && <p className="inline-flex w-fit rounded-full bg-apartado px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-cream">Apartado · No disponible por ahora</p>}
 
-              {product.availability_note && (
+              {!product.is_sold && !product.is_reserved && product.availability_note && (
                 <p className="inline-flex w-fit rounded-full border border-line px-4 py-2 text-[12px] font-medium tracking-[-0.02em] text-bone-white">
                   {product.availability_note}
                 </p>
@@ -231,7 +231,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                           {related.is_reserved ? "Apartado" : "Vendido"}
                         </span>
                       )}
-                      {related.availability_note && (
+                      {!related.is_sold && !related.is_reserved && related.availability_note && (
                         <span className="absolute top-3 right-3 rounded-full bg-surface/85 px-3 py-1 text-[10px] font-medium tracking-[-0.02em] text-ink backdrop-blur-sm">
                           {related.availability_note}
                         </span>

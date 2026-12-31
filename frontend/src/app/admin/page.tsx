@@ -856,7 +856,7 @@ export default function AdminPage() {
                          ))}
                        </div>
                       <p className="text-[13px] text-iron-gray">{product.images.length} {product.images.length === 1 ? "imagen" : "imágenes"}</p>
-                      {product.availability_note && <p className="text-[13px] text-accent-dark">{product.availability_note}</p>}
+                      {!product.is_sold && !product.is_reserved && product.availability_note && <p className="text-[13px] text-accent-dark">{product.availability_note}</p>}
                        <ProductImagesField key={`${product.id}:${product.images.join("|")}`} ref={(field) => { productImagesRefs.current[product.id] = field; }} initialImages={product.images} resolveUrl={imageSrc} />
                     </div>
                     <div className="flex flex-col gap-2 md:min-w-[230px]">
